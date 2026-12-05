@@ -9,6 +9,7 @@ import {
 import PageContainer from '../../components/PageContainer';
 import PageHeader from '../../components/PageHeader';
 import TileLookup from '../../components/TileLookup';
+import CategoryBadge from '../../components/CategoryBadge';
 import AccountBadge from '../../components/AccountBadge';
 import { accountGroup } from '../../lib/accountGroups';
 import Calculator from '../../components/Calculator';
@@ -813,7 +814,8 @@ export default function TransactionForm() {
       )}
       {activeLookup === 'category' && (
         <TileLookup items={categoryItems} value={categoryId} onSelect={handleCategorySelect}
-          onClose={() => setActiveLookup(null)} allowParentSelection={false} inlineChildren title="Kategori" />
+          onClose={() => setActiveLookup(null)} allowParentSelection={false} inlineChildren icon={(c) => <CategoryBadge name={c.name} parentName={categoryItems.find((p) => p.id === c.parent_id)?.name} />}
+          title="Kategori" />
       )}
 
       {/* ── Calculator overlays ──────────────────────────────────── */}

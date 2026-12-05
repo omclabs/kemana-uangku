@@ -149,7 +149,7 @@ export default function TileLookup<T extends TileLookupItem>({
               {section.label && <h3 className="mb-2 text-xs font-bold text-muted">{section.label}</h3>}
               <div className="grid grid-cols-2 gap-2">
                 {section.all && (
-                  <Tile label={`Semua ${section.all.name}`} selected={section.all.id === value} onClick={() => choose(section.all!.id)} />
+                  <Tile label={`Semua ${section.all.name}`} icon={icon?.(section.all)} selected={section.all.id === value} onClick={() => choose(section.all!.id)} />
                 )}
                 {section.items.map((item) => {
                   const hasChildren = !inlineChildren && !drilled && childrenOf(item.id).length > 0;

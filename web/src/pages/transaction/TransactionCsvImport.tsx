@@ -4,6 +4,7 @@ import PageContainer from '../../components/PageContainer';
 import PageHeader from '../../components/PageHeader';
 import FieldRow from '../../components/FieldRow';
 import TileLookup from '../../components/TileLookup';
+import CategoryBadge from '../../components/CategoryBadge';
 import AccountBadge from '../../components/AccountBadge';
 import { accountGroup } from '../../lib/accountGroups';
 import { ApiError, apiFetch } from '../../lib/api';
@@ -370,6 +371,7 @@ export default function TransactionCsvImport() {
           onClose={() => setActiveLookup(null)}
           title="Kategori"
           inlineChildren
+          icon={(c) => <CategoryBadge name={c.name} parentName={expenseCategories.find((p) => p.id === c.parent_id)?.name} />}
           allowParentSelection={false}
         />
       )}
