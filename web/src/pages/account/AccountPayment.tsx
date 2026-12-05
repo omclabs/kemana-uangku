@@ -131,6 +131,16 @@ export default function AccountPayment() {
     ));
   }
 
+  function toggleSection(items: Transaction[]) {
+    const ids = items.map((item) => item.id);
+    setSelectedIds((current) => {
+      const allSelected = ids.every((itemId) => current.includes(itemId));
+      return allSelected
+        ? current.filter((itemId) => !ids.includes(itemId))
+        : [...current, ...ids.filter((itemId) => !current.includes(itemId))];
+    });
+  }
+
   async function handleSubmit() {
     if (!id) return;
     if (!paymentAccountId) {
@@ -230,6 +240,17 @@ export default function AccountPayment() {
 
             {section.items.length === 0 && (
               <p className="px-4 py-6 text-center text-sm text-muted">Tidak ada transaksi yang menunggu pelunasan.</p>
+            )}
+
+            {section.items.length > 0 && (
+              <div className="flex items-center justify-between gap-3 border-b border-line px-4 py-2">
+                <p className="text-xs font-medium text-muted">
+                  {section.items.filter((item) => selectedIds.includes(item.id)).length} dari {section.items.length} dipilih
+                </p>
+                <Button variant="secondary" onClick={() => toggleSection(section.items)}>
+                  {section.items.every((item) => selectedIds.includes(item.id)) ? 'Batal pilih semua' : 'Pilih semua'}
+                </Button>
+              </div>
             )}
 
             <ul className="divide-y divide-line">
