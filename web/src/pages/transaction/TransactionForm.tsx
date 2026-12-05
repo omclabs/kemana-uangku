@@ -7,6 +7,7 @@ import {
   type Transaction, type TransactionInput, type TransactionType,
 } from '../../lib/types';
 import PageContainer from '../../components/PageContainer';
+import PageHeader from '../../components/PageHeader';
 import TileLookup from '../../components/TileLookup';
 import Calculator from '../../components/Calculator';
 import StyledSelect from '../../components/StyledSelect';
@@ -48,6 +49,9 @@ function normalizeDatePreset(value: string | null): string | null {
 function fromDatetimeLocal(v: string): number {
   return Math.floor(new Date(v).getTime() / 1000);
 }
+
+const TYPE_LABEL: Record<TransactionType, string> = { expense: 'Pengeluaran', income: 'Pemasukan', transfer: 'Transfer' };
+const MODE_LABEL: Record<RecurringMode, string> = { recurring: 'Berulang', installment: 'Cicilan' };
 
 type LookupTarget    = 'account' | 'transferTo' | 'category';
 type CalculatorTarget = 'amount' | 'fee';
@@ -155,7 +159,7 @@ export default function TransactionForm() {
           }
         }
       } catch (err) {
-        if (!cancelled) setError(err instanceof ApiError ? err.message : 'Failed to load');
+        if (!cancelled) setError(err instanceof ApiError ? err.message : 'Gagal memuat transaksi');
       } finally {
         if (!cancelled) setLoading(false);
       }
@@ -280,22 +284,22 @@ export default function TransactionForm() {
     e.preventDefault();
     setError(null);
     if (!isEdit) {
-      if (!accountId) { setError(type === 'transfer' ? 'Select a from account' : 'Select an account'); return; }
+      if (!accountId) { setError(type === 'transfer' ? 'Pilih akun asal' : 'Pilih akun'); return; }
       if (type === 'transfer') {
-        if (sourceAccount?.type === 'credit_card') { setError('Credit card account cannot be a transfer source'); return; }
-        if (!transferTo) { setError('Select a to account'); return; }
-        if (transferTo === accountId) { setError('From and To accounts must differ'); return; }
-      } else if (!categoryId) { setError('Select a category'); return; }
+        if (sourceAccount?.type === 'credit_card') { setError('Kartu kredit tidak bisa jadi sumber transfer'); return; }
+        if (!transferTo) { setError('Pilih akun tujuan'); return; }
+        if (transferTo === accountId) { setError('Akun asal dan tujuan harus berbeda'); return; }
+      } else if (!categoryId) { setError('Pilih kategori'); return; }
     }
-    if (amount === 0) { setError('Enter an amount'); return; }
+    if (amount === 0) { setError('Masukkan jumlah'); return; }
     if (type === 'expense' && trackedItemId && !refillQuantity) {
-      setError('Enter refill quantity'); return;
+      setError('Masukkan jumlah isi ulang'); return;
     }
     if (!isEdit && trackedItemId && recurringEnabled) {
-      setError('Tracked item refill is not available for recurring transactions'); return;
+      setError('Isi ulang barang pantau tidak tersedia untuk transaksi berulang'); return;
     }
     if (!isEdit && recurringEnabled && recurringMode === 'installment' && Math.abs(amount) < recurringTotal) {
-      setError(`Amount must be at least ${recurringTotal} for installment`); return;
+      setError(`Jumlah minimal ${recurringTotal} untuk cicilan`); return;
     }
     setSaving(true);
     try {
@@ -343,7 +347,7 @@ export default function TransactionForm() {
       }
       navigate('/transactions');
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : 'Failed to save');
+      setError(err instanceof ApiError ? err.message : 'Gagal menyimpan transaksi');
     } finally {
       setSaving(false);
     }
@@ -358,92 +362,51 @@ export default function TransactionForm() {
       await apiFetch(`/transactions/${id}`, { method: 'DELETE' });
       navigate('/transactions');
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : 'Failed to delete');
+      setError(err instanceof ApiError ? err.message : 'Gagal menghapus transaksi');
       setDeleting(false);
     }
   }
 
-  if (loading) return <p style={{ padding: 32, textAlign: 'center', color: 'var(--muted)' }}>Loading…</p>;
+  if (loading) return <p className="p-10 text-center text-muted">Memuat…</p>;
 
   return (
-    <PageContainer>
+    <PageContainer wide>
 
-      {/* ── Back + title ─────────────────────────────────────────── */}
-      <div style={{
-        display: 'flex',
-        alignItems: 'center',
-        gap: 10,
-        marginBottom: 18,
-        position: 'sticky',
-        top: 0,
-        zIndex: 15,
-        padding: '10px 0 12px',
-        background: 'color-mix(in srgb, var(--bg) 84%, transparent)',
-        backdropFilter: 'blur(10px)',
-        WebkitBackdropFilter: 'blur(10px)',
-        borderBottom: '1px solid color-mix(in srgb, var(--line) 75%, transparent)',
-      }}>
-        <button type="button" onClick={() => navigate('/transactions')} style={{
-          width: 34, height: 34, borderRadius: 11, flexShrink: 0,
-          border: '1px solid var(--line)', background: 'var(--surface)',
-          color: 'var(--muted)', display: 'flex', alignItems: 'center',
-          justifyContent: 'center', cursor: 'pointer',
-        }}>
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
-            <path d="M15 18l-6-6 6-6"/>
-          </svg>
-        </button>
-        <h1 style={{ margin: 0, fontSize: 18, fontWeight: 800, letterSpacing: '-0.02em', color: 'var(--ink)' }}>
-          {isEdit ? 'Edit Transaction' : 'Add Transaction'}
-        </h1>
-      </div>
+      <PageHeader title={isEdit ? 'Ubah Transaksi' : 'Tambah Transaksi'} backTo="/transactions" />
 
-      <form onSubmit={handleSubmit}>
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+      <form onSubmit={handleSubmit} className="mx-auto w-full max-w-xl">
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
 
           {/* ── Error ────────────────────────────────────────────── */}
           {error && (
-            <div style={{
-              padding: '10px 14px', background: 'var(--expense-soft)',
-              border: '1px solid color-mix(in srgb, var(--expense) 25%, transparent)',
-              borderRadius: 12, fontSize: 13, color: 'var(--expense)', fontWeight: 500,
-            }}>
+            <div role="alert" className="rounded-xl bg-expense-soft px-3.5 py-2.5 text-sm font-medium text-expense">
               {error}
             </div>
           )}
 
           {/* ── Type segmented ───────────────────────────────────── */}
           {!isEdit ? (
-            <div style={{
-              display: 'flex', background: 'var(--surface-2)',
-              border: '1px solid var(--line)', borderRadius: 16, padding: 4, gap: 4,
-            }}>
+            <div role="group" aria-label="Jenis transaksi" className="flex gap-1 rounded-full border border-line bg-surface-2 p-1">
               {transferTypeOptions.map((t) => (
-                <button key={t} type="button" onClick={() => handleTypeChange(t)} style={{
-                  flex: 1, border: 'none', borderRadius: 12, padding: '9px 0',
-                  fontSize: 12.5, fontWeight: 700, fontFamily: 'inherit',
-                  textTransform: 'capitalize' as const, cursor: 'pointer',
-                  background: type === t ? 'linear-gradient(135deg, var(--accent), var(--accent-2))' : 'transparent',
-                  color: type === t ? '#fff' : 'var(--muted)',
-                  boxShadow: type === t ? '0 4px 12px -4px var(--accent)' : 'none',
-                  transition: 'all .15s',
-                }}>
-                  {t}
+                <button
+                  key={t}
+                  type="button"
+                  aria-pressed={type === t}
+                  onClick={() => handleTypeChange(t)}
+                  className={`min-h-10 flex-1 cursor-pointer rounded-full px-3 text-sm font-bold transition-colors ${type === t ? 'bg-brand text-white' : 'text-muted hover:text-ink'}`}
+                >
+                  {TYPE_LABEL[t]}
                 </button>
               ))}
             </div>
           ) : (
-            <div style={{
-              background: 'var(--surface-2)', border: '1px solid var(--line)',
-              borderRadius: 14, padding: '10px 14px',
-              fontSize: 13.5, fontWeight: 600, color: 'var(--muted)',
-            }}>
-              Type: <span style={{ color: 'var(--ink)', textTransform: 'capitalize', fontWeight: 700 }}>{displayType}</span>
+            <div className="rounded-xl border border-line bg-surface-2 px-3.5 py-3 text-sm font-semibold text-muted">
+              Jenis: <span className="font-bold text-ink">{TYPE_LABEL[displayType]}</span>
             </div>
           )}
 
           {/* ── Date ─────────────────────────────────────────────── */}
-          <FieldRow icon={<CalendarIcon />} label="Date">
+          <FieldRow icon={<CalendarIcon />} label="Tanggal">
             <input
               type="datetime-local"
               value={date}
@@ -458,7 +421,7 @@ export default function TransactionForm() {
           </FieldRow>
 
           {/* ── Account ──────────────────────────────────────────── */}
-          <FieldRow icon={<WalletIcon />} label={<RequiredLabel text={displayType === 'transfer' ? 'From' : 'Account'} />}>
+          <FieldRow icon={<WalletIcon />} label={<RequiredLabel text={displayType === 'transfer' ? 'Dari' : 'Akun'} />}>
             {isEdit || lockedAssignedAccountId ? (
               <span style={{ fontSize: 13, fontWeight: 600, color: 'var(--ink)' }}>{accountName(accountId)}</span>
             ) : (
@@ -468,7 +431,7 @@ export default function TransactionForm() {
                 cursor: 'pointer', fontFamily: 'inherit',
               }}>
                 <span style={{ fontSize: 13, fontWeight: 600, color: accountId ? 'var(--ink)' : 'var(--muted)' }}>
-                  {accountId ? accountName(accountId) : 'Select account'}
+                  {accountId ? accountName(accountId) : 'Pilih akun'}
                 </span>
                 <span style={{ color: 'var(--muted)' }}><ChevronRightIcon size={16} strokeWidth={2} /></span>
               </button>
@@ -477,7 +440,7 @@ export default function TransactionForm() {
 
           {/* ── Transfer To ──────────────────────────────────────── */}
           {showTransferTo && (
-            <FieldRow icon={<WalletIcon />} label={<RequiredLabel text="To" />}>
+            <FieldRow icon={<WalletIcon />} label={<RequiredLabel text="Ke" />}>
               {isEdit ? (
                 <span style={{ fontSize: 13, fontWeight: 600, color: 'var(--ink)' }}>{accountName(transferTo)}</span>
               ) : (
@@ -487,7 +450,7 @@ export default function TransactionForm() {
                   cursor: 'pointer', fontFamily: 'inherit',
                 }}>
                   <span style={{ fontSize: 13, fontWeight: 600, color: transferTo ? 'var(--ink)' : 'var(--muted)' }}>
-                    {transferTo ? accountName(transferTo) : 'Select account'}
+                    {transferTo ? accountName(transferTo) : 'Pilih akun'}
                   </span>
                   <span style={{ color: 'var(--muted)' }}><ChevronRightIcon size={16} strokeWidth={2} /></span>
                 </button>
@@ -497,7 +460,7 @@ export default function TransactionForm() {
 
           {/* ── Category ─────────────────────────────────────────── */}
           {displayType !== 'transfer' && (
-            <FieldRow icon={<TagIcon />} label={<RequiredLabel text="Category" />}>
+            <FieldRow icon={<TagIcon />} label={<RequiredLabel text="Kategori" />}>
               {categoryLocked ? (
                 <span style={{ fontSize: 13, fontWeight: 600, color: 'var(--ink)' }}>{categoryName(categoryId)}</span>
               ) : (
@@ -507,7 +470,7 @@ export default function TransactionForm() {
                   cursor: 'pointer', fontFamily: 'inherit',
                 }}>
                   <span style={{ fontSize: 13, fontWeight: 600, color: categoryId ? 'var(--ink)' : 'var(--muted)' }}>
-                    {categoryId ? categoryName(categoryId) : 'Select category'}
+                    {categoryId ? categoryName(categoryId) : 'Pilih kategori'}
                   </span>
                   <span style={{ color: 'var(--muted)' }}><ChevronRightIcon size={16} strokeWidth={2} /></span>
                 </button>
@@ -516,7 +479,7 @@ export default function TransactionForm() {
           )}
 
           {paymentTransactionId && (
-            <FieldRow icon={<WalletIcon />} label="Paid by">
+            <FieldRow icon={<WalletIcon />} label="Dibayar oleh">
               <button
                 type="button"
                 onClick={() => navigate(`/transactions/${paymentTransactionId}/edit`)}
@@ -569,7 +532,7 @@ export default function TransactionForm() {
 
           {/* ── Transfer fee ─────────────────────────────────────── */}
           {showFee && (
-            <FieldRow icon={<CalcIcon />} label="Fee">
+            <FieldRow icon={<CalcIcon />} label="Biaya">
               {isEdit ? (
                 <span style={{ fontSize: 13, fontWeight: 600, color: 'var(--ink)' }}>{fmt.format(fee ?? 0)}</span>
               ) : (
@@ -595,11 +558,11 @@ export default function TransactionForm() {
           )}
 
           {/* ── Note ─────────────────────────────────────────────── */}
-          <FieldRow icon={<NoteIcon />} label="Note">
+          <FieldRow icon={<NoteIcon />} label="Catatan">
             <textarea
               value={note}
               onChange={(e) => setNote(e.target.value)}
-              placeholder="Optional"
+              placeholder="Opsional"
               rows={2}
               style={{
                 width: '100%', background: 'none', border: 'none', padding: 0,
@@ -616,7 +579,7 @@ export default function TransactionForm() {
                 value={merchant}
                 onChange={(e) => { setMerchant(e.target.value); setMerchantOpen(true); }}
                 onFocus={() => setMerchantOpen(true)}
-                placeholder="Optional"
+                placeholder="Opsional"
                 maxLength={200}
                 autoComplete="off"
                 role="combobox"
@@ -677,14 +640,14 @@ export default function TransactionForm() {
 
           {displayType === 'expense' && (
             <>
-              <FieldRow icon={<TagIcon />} label="Tracked">
+              <FieldRow icon={<TagIcon />} label="Barang pantau">
                 <StyledSelect
                   value={trackedItemId}
                   onChange={setTrackedItemId}
-                  placeholder={categoryId ? 'Optional tracked item' : 'Select category first'}
+                  placeholder={categoryId ? 'Barang pantau (opsional)' : 'Pilih kategori dulu'}
                   disabled={!categoryId || recurringEnabled}
                   options={[
-                    { value: '', label: 'None', hint: 'Do not create refill history' },
+                    { value: '', label: 'Tidak ada', hint: 'Jangan catat riwayat isi ulang' },
                     ...trackedItemOptions.map((item) => ({
                       value: item.id,
                       label: item.name,
@@ -696,7 +659,7 @@ export default function TransactionForm() {
 
               {trackedItemId && (
                 <>
-                  <FieldRow icon={<CalcIcon />} label="Refill Qty">
+                  <FieldRow icon={<CalcIcon />} label="Jml isi ulang">
                     <input
                       type="number"
                       min="0"
@@ -712,14 +675,14 @@ export default function TransactionForm() {
                     />
                   </FieldRow>
 
-                  <FieldRow icon={<CalcIcon />} label="Remaining">
+                  <FieldRow icon={<CalcIcon />} label="Sisa">
                     <input
                       type="number"
                       min="0"
                       step="0.01"
                       value={remainingQtyBeforeRefill}
                       onChange={(e) => setRemainingQtyBeforeRefill(e.target.value)}
-                      placeholder="Optional for better forecast"
+                      placeholder="Opsional, untuk perkiraan lebih akurat"
                       style={{
                         width: '100%', background: 'none', border: 'none', padding: 0,
                         fontSize: 13, fontWeight: 600, color: 'var(--ink)', fontFamily: 'inherit',
@@ -746,10 +709,10 @@ export default function TransactionForm() {
               }}>
                 <div>
                   <p style={{ margin: 0, fontSize: 13, fontWeight: 700, color: 'var(--ink)' }}>
-                    Recurring / Installment
+                    Berulang / Cicilan
                   </p>
                   <p style={{ margin: '2px 0 0', fontSize: 12, color: 'var(--muted)' }}>
-                    Repeat or split this transaction
+                    Ulangi atau pecah transaksi ini
                   </p>
                 </div>
                 <ToggleSwitch checked={recurringEnabled} onChange={setRecurringEnabled} />
@@ -758,41 +721,37 @@ export default function TransactionForm() {
               {recurringEnabled && (
                 <div style={{ padding: '14px 16px', display: 'flex', flexDirection: 'column', gap: 14 }}>
                   {/* Mode picker */}
-                  <div style={{ display: 'flex', background: 'var(--surface-2)', border: '1px solid var(--line)', borderRadius: 12, padding: 3, gap: 3 }}>
+                  <div role="group" aria-label="Mode" className="flex gap-1 rounded-full border border-line bg-surface-2 p-1">
                     {RECURRING_MODES.map((mode) => (
-                      <button key={mode} type="button" onClick={() => setRecurringMode(mode)} style={{
-                        flex: 1, border: 'none', borderRadius: 9, padding: '8px 0',
-                        fontSize: 12.5, fontWeight: 700, fontFamily: 'inherit',
-                        textTransform: 'capitalize' as const, cursor: 'pointer',
-                        background: recurringMode === mode
-                          ? 'linear-gradient(135deg, var(--accent), var(--accent-2))'
-                          : 'transparent',
-                        color: recurringMode === mode ? '#fff' : 'var(--muted)',
-                        transition: 'all .15s',
-                      }}>
-                        {mode}
+                      <button
+                        key={mode}
+                        type="button"
+                        aria-pressed={recurringMode === mode}
+                        onClick={() => setRecurringMode(mode)}
+                        className={`min-h-10 flex-1 cursor-pointer rounded-full px-3 text-sm font-bold transition-colors ${recurringMode === mode ? 'bg-brand text-white' : 'text-muted hover:text-ink'}`}
+                      >
+                        {MODE_LABEL[mode]}
                       </button>
                     ))}
                   </div>
 
                   {/* Count picker */}
                   <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 7 }}>
-                    {INSTALLMENT_OPTIONS.map((n) => (
-                      <button key={n} type="button"
-                        onClick={() => { setRecurringTotal(n); setCustomTotal(''); }}
-                        style={{
-                          borderRadius: 12, padding: '9px 0',
-                          fontSize: 13, fontWeight: 700, fontFamily: 'inherit', cursor: 'pointer',
-                          background: recurringTotal === n && !customTotal
-                            ? 'linear-gradient(135deg, var(--accent), var(--accent-2))'
-                            : 'var(--surface-2)',
-                          color: recurringTotal === n && !customTotal ? '#fff' : 'var(--ink)',
-                          border: recurringTotal === n && !customTotal ? 'none' : '1px solid var(--line)',
-                        } as React.CSSProperties}>
-                        {n}×
-                      </button>
-                    ))}
-                    <input type="number" min={2} max={60} placeholder="Custom"
+                    {INSTALLMENT_OPTIONS.map((n) => {
+                      const active = recurringTotal === n && !customTotal;
+                      return (
+                        <button
+                          key={n}
+                          type="button"
+                          aria-pressed={active}
+                          onClick={() => { setRecurringTotal(n); setCustomTotal(''); }}
+                          className={`min-h-11 cursor-pointer rounded-xl border text-sm font-bold transition-colors ${active ? 'border-brand bg-brand text-white' : 'border-line bg-surface-2 text-ink hover:border-accent'}`}
+                        >
+                          {n}×
+                        </button>
+                      );
+                    })}
+                    <input type="number" min={2} max={60} placeholder="Lainnya"
                       value={customTotal}
                       onChange={(e) => {
                         setCustomTotal(e.target.value);
@@ -897,10 +856,10 @@ export default function TransactionForm() {
               Hapus transaksi
             </h2>
             <p style={{ margin: '10px 0 0', fontSize: 13, lineHeight: 1.5, color: 'var(--muted)' }}>
-              This will remove the transaction from the active ledger and automatically update the account balance and monthly summaries.
+              Transaksi ini akan dihapus dari catatan aktif, dan saldo akun serta ringkasan bulanan diperbarui otomatis.
             </p>
             <p style={{ margin: '10px 0 0', fontSize: 13, lineHeight: 1.5, color: 'var(--muted)' }}>
-              This action can be reversed later from the database only, not from the current app UI.
+              Tindakan ini hanya bisa dipulihkan lewat database, tidak dari aplikasi.
             </p>
 
             <div className="mt-5 flex gap-3">

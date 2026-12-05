@@ -1,9 +1,10 @@
 import type { ReactNode } from 'react';
 
+/** Icon + label + control row used by the transaction form. */
 export default function FieldRow({
   icon,
   label,
-  labelWidth = 72,
+  labelWidth = 96,
   children,
 }: {
   icon: ReactNode;
@@ -12,16 +13,12 @@ export default function FieldRow({
   children: ReactNode;
 }) {
   return (
-    <div style={{
-      display: 'flex', alignItems: 'center', gap: 12,
-      background: 'var(--surface)', border: '1px solid var(--line)',
-      borderRadius: 16, padding: '12px 14px',
-    }}>
-      <span style={{ color: 'var(--muted)', flexShrink: 0 }}>{icon}</span>
-      <span style={{ fontSize: 12.5, fontWeight: 600, color: 'var(--muted)', minWidth: labelWidth, flexShrink: 0 }}>
+    <div className="flex min-h-14 items-center gap-3 rounded-xl border border-line bg-surface px-3.5 py-2.5 transition-colors focus-within:border-accent">
+      <span className="shrink-0 text-muted" aria-hidden="true">{icon}</span>
+      <span className="shrink-0 text-sm font-semibold text-muted" style={{ minWidth: labelWidth }}>
         {label}
       </span>
-      <div style={{ flex: 1, minWidth: 0 }}>{children}</div>
+      <div className="min-w-0 flex-1">{children}</div>
     </div>
   );
 }
