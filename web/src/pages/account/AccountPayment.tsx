@@ -249,9 +249,9 @@ export default function AccountPayment() {
                     aria-checked={sectionState(section.items) === 'all' ? true : sectionState(section.items) === 'some' ? 'mixed' : false}
                     aria-label={`Pilih semua transaksi ${section.label}`}
                     onClick={() => toggleSection(section.items)}
-                    className="flex h-11 w-11 cursor-pointer items-center justify-center"
+                    className="relative flex h-6 w-6 shrink-0 cursor-pointer items-center justify-center after:absolute after:-inset-2.5 after:content-['']"
                   >
-                    <Radio state={sectionState(section.items)} />
+                    <Check state={sectionState(section.items)} />
                   </button>
                 )}
               </div>
@@ -274,7 +274,6 @@ export default function AccountPayment() {
                       onClick={() => toggleSelected(transaction.id)}
                       className={`flex min-h-16 w-full cursor-pointer items-start gap-3 px-4 py-3 text-left transition-colors ${checked ? 'bg-surface-2' : 'bg-surface hover:bg-surface-2'}`}
                     >
-                      <span className="mt-0.5 flex shrink-0"><Radio state={checked ? 'all' : 'none'} /></span>
                       <span className="min-w-0 flex-1">
                         <span className="block truncate text-sm font-bold text-ink">
                           {transaction.note || categoryLabel || 'Transaksi kartu kredit'}
@@ -289,6 +288,7 @@ export default function AccountPayment() {
                       <span className="shrink-0 text-right text-sm font-extrabold tabular-nums text-expense">
                         Rp {statFmt(transaction.amount)}
                       </span>
+                      <span className="mt-0.5 flex shrink-0"><Check state={checked ? 'all' : 'none'} /></span>
                     </button>
                   </li>
                 );
@@ -333,13 +333,16 @@ export default function AccountPayment() {
   );
 }
 
-function Radio({ state }: { state: 'none' | 'some' | 'all' }) {
+function Check({ state }: { state: 'none' | 'some' | 'all' }) {
   return (
     <span
       aria-hidden="true"
-      className={`flex h-6 w-6 items-center justify-center rounded-full border-2 transition-colors ${state === 'none' ? 'border-line bg-surface' : 'border-brand bg-surface'}`}
+      className={`flex h-6 w-6 items-center justify-center rounded-md border-2 text-white transition-colors ${state === 'none' ? 'border-line bg-surface' : 'border-brand bg-brand'}`}
     >
-      {state !== 'none' && <span className={`rounded-full bg-brand ${state === 'all' ? 'h-3 w-3' : 'h-1.5 w-1.5'}`} />}
+      {state === 'all' && (
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3.2" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>
+      )}
+      {state === 'some' && <span className="h-0.5 w-3 rounded-full bg-white" />}
     </span>
   );
 }
