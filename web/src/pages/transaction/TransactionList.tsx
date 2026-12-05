@@ -9,6 +9,8 @@ import PageContainer from '../../components/PageContainer';
 import PageHeader from '../../components/PageHeader';
 import StyledSelect from '../../components/StyledSelect';
 import Button from '../../components/Button';
+import TileLookup from '../../components/TileLookup';
+import CategoryBadge from '../../components/CategoryBadge';
 import { ChevronLeftIcon, ChevronRightIcon, EyeIcon } from '../../components/compactIcons';
 import { CalendarView, MonthlyView } from '../../components/ledger/LedgerViews';
 import { useAmountVisibility } from '../../lib/amountVisibility';
@@ -144,6 +146,9 @@ export default function TransactionList() {
   const [merchantFilter, setMerchantFilter] = useState('');
   const [noteQuery, setNoteQuery] = useState('');
   const [fabOpen, setFabOpen] = useState(false);
+  const [bulkPickerOpen, setBulkPickerOpen] = useState(false);
+  const [bulkBusy, setBulkBusy] = useState(false);
+  const [bulkNotice, setBulkNotice] = useState<{ tone: 'ok' | 'error'; text: string } | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -375,6 +380,54 @@ export default function TransactionList() {
     withdrawal: month.expense,
     weeks: month.weeks.map((week) => ({ ...week, deposit: week.income, withdrawal: week.expense })),
   }));
+  // Bulk category change: one PUT per selected row, using the existing API.
+  // Transfer and fee rows cannot change category, and a category must match the
+  // row type, so the selection has to be all income or all expense.
+  function openBulkCategory() {
+    const eligible = selectedRows.filter((row) => row.type !== 'transfer' && row.transfer_to === null && row.parent_transaction_id === null);
+    const types = new Set(eligible.map((row) => row.type));
+    if (eligible.length === 0) {
+      setBulkNotice({ tone: 'error', text: 'Transfer dan biaya admin tidak bisa diubah kategorinya.' });
+      return;
+    }
+    if (types.size > 1) {
+      setBulkNotice({ tone: 'error', text: 'Pilih transaksi dengan jenis yang sama: pengeluaran saja atau pemasukan saja.' });
+      return;
+    }
+    setBulkNotice(null);
+    setBulkPickerOpen(true);
+  }
+
+  async function applyBulkCategory(categoryId: string) {
+    const targets = selectedRows.filter((row) => (
+      row.type !== 'transfer' && row.transfer_to === null && row.parent_transaction_id === null && row.category_id !== categoryId
+    ));
+    const skipped = selectedRows.length - targets.length;
+    setBulkBusy(true);
+    setBulkNotice(null);
+    let done = 0;
+    const failures: string[] = [];
+    for (const row of targets) {
+      try {
+        await apiFetch(`/transactions/${row.id}`, { method: 'PUT', body: JSON.stringify({ category_id: categoryId }) });
+        done += 1;
+      } catch (err) {
+        failures.push(err instanceof ApiError ? err.message : 'Gagal mengubah');
+      }
+    }
+    try {
+      setTransactions(await apiFetch<Transaction[]>('/transactions'));
+    } catch {
+      /* the list refreshes on next load */
+    }
+    clearSelection();
+    setBulkBusy(false);
+    const parts = [`${done} transaksi diubah ke ${categoryName(categoryId)}.`];
+    if (skipped > 0) parts.push(`${skipped} dilewati (sudah sama atau tidak bisa diubah).`);
+    if (failures.length > 0) parts.push(`${failures.length} gagal: ${failures[0]}`);
+    setBulkNotice({ tone: failures.length > 0 ? 'error' : 'ok', text: parts.join(' ') });
+  }
+
   const stepBtn =
     'flex h-9 w-9 cursor-pointer items-center justify-center rounded-lg text-muted transition-colors hover:bg-surface-2 hover:text-ink disabled:cursor-not-allowed disabled:opacity-35';
   const cardClass = 'rounded-[var(--radius-card)] border border-line bg-surface shadow-[var(--shadow-card)]';
@@ -387,8 +440,10 @@ export default function TransactionList() {
         actions={
           selectionMode ? (
             <>
-              <span className="self-center whitespace-nowrap text-sm font-bold text-accent">{selectedIds.length} dipilih</span>
               <Button variant="secondary" onClick={clearSelection}>Batal</Button>
+              {!isReimbursement && (
+                <Button disabled={bulkBusy} onClick={openBulkCategory}>{bulkBusy ? 'Menyimpan…' : 'Ubah kategori'}</Button>
+              )}
             </>
           ) : (
             <div className="relative">
@@ -533,6 +588,11 @@ export default function TransactionList() {
       )}
 
       {loading && <p className="py-10 text-center text-muted">Memuat…</p>}
+      {bulkNotice && (
+        <div role={bulkNotice.tone === 'error' ? 'alert' : 'status'} className={`mb-4 rounded-xl px-3.5 py-2.5 text-sm font-medium ${bulkNotice.tone === 'error' ? 'bg-expense-soft text-expense' : 'bg-income-soft text-income'}`}>
+          {bulkNotice.text}
+        </div>
+      )}
       {error && <p role="alert" className="py-10 text-center text-expense">{error}</p>}
 
       {!loading && !error && isSearching && (
@@ -644,6 +704,19 @@ export default function TransactionList() {
         <div className={`overflow-hidden ${cardClass}`}>
           <MonthlyView months={sharedMonths} expandedMonth={selectedMonth.getMonth()} />
         </div>
+      )}
+
+      {bulkPickerOpen && (
+        <TileLookup
+          items={categories.filter((c) => c.type === (selectedRows.find((row) => row.type !== 'transfer')?.type ?? 'expense'))}
+          value={null}
+          onSelect={(id) => { void applyBulkCategory(id); }}
+          onClose={() => setBulkPickerOpen(false)}
+          allowParentSelection={false}
+          inlineChildren
+          icon={(c) => <CategoryBadge name={c.name} parentName={categories.find((p) => p.id === c.parent_id)?.name} />}
+          title="Kategori baru"
+        />
       )}
     </PageContainer>
   );
