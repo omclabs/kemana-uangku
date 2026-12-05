@@ -141,6 +141,11 @@ export default function AccountPayment() {
     });
   }
 
+  function sectionState(items: Transaction[]): 'none' | 'some' | 'all' {
+    const count = items.filter((item) => selectedIds.includes(item.id)).length;
+    return count === 0 ? 'none' : count === items.length ? 'all' : 'some';
+  }
+
   async function handleSubmit() {
     if (!id) return;
     if (!paymentAccountId) {
@@ -193,7 +198,7 @@ export default function AccountPayment() {
         info="Pilih transaksi kartu yang akan dilunasi, lalu pilih akun sumber pembayaran."
       />
 
-      <div className="mx-auto grid w-full max-w-3xl gap-4 pb-4">
+      <div className="mx-auto grid w-full max-w-3xl gap-4 pb-14">
         <div className="flex items-center justify-between gap-2">
             <button type="button" aria-label="Bulan sebelumnya" className={stepClass} onClick={() => setSelectedMonth((current) => new Date(current.getFullYear(), current.getMonth() - 1, 1))}>
               <ChevronLeftIcon />
@@ -232,25 +237,28 @@ export default function AccountPayment() {
                   {fmtMDY(section.start)} ~ {fmtMDY(statementCycleEndInclusive(section.endExclusive))}
                 </p>
               </div>
-              <div className="shrink-0 text-right">
-                <p className="text-xs font-medium text-muted">{section.items.length} transaksi</p>
-                <p className="mt-0.5 text-sm font-extrabold tabular-nums text-expense">Rp {statFmt(section.subtotal)}</p>
+              <div className="flex shrink-0 items-center gap-3">
+                <div className="text-right">
+                  <p className="text-xs font-medium text-muted">{section.items.length} transaksi</p>
+                  <p className="mt-0.5 text-sm font-extrabold tabular-nums text-expense">Rp {statFmt(section.subtotal)}</p>
+                </div>
+                {section.items.length > 0 && (
+                  <button
+                    type="button"
+                    role="checkbox"
+                    aria-checked={sectionState(section.items) === 'all' ? true : sectionState(section.items) === 'some' ? 'mixed' : false}
+                    aria-label={`Pilih semua transaksi ${section.label}`}
+                    onClick={() => toggleSection(section.items)}
+                    className="flex h-11 w-11 cursor-pointer items-center justify-center"
+                  >
+                    <Radio state={sectionState(section.items)} />
+                  </button>
+                )}
               </div>
             </div>
 
             {section.items.length === 0 && (
               <p className="px-4 py-6 text-center text-sm text-muted">Tidak ada transaksi yang menunggu pelunasan.</p>
-            )}
-
-            {section.items.length > 0 && (
-              <div className="flex items-center justify-between gap-3 border-b border-line px-4 py-2">
-                <p className="text-xs font-medium text-muted">
-                  {section.items.filter((item) => selectedIds.includes(item.id)).length} dari {section.items.length} dipilih
-                </p>
-                <Button variant="secondary" onClick={() => toggleSection(section.items)}>
-                  {section.items.every((item) => selectedIds.includes(item.id)) ? 'Batal pilih semua' : 'Pilih semua'}
-                </Button>
-              </div>
             )}
 
             <ul className="divide-y divide-line">
@@ -266,9 +274,7 @@ export default function AccountPayment() {
                       onClick={() => toggleSelected(transaction.id)}
                       className={`flex min-h-16 w-full cursor-pointer items-start gap-3 px-4 py-3 text-left transition-colors ${checked ? 'bg-surface-2' : 'bg-surface hover:bg-surface-2'}`}
                     >
-                      <span className={`mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-lg border text-sm font-extrabold ${checked ? 'border-brand bg-brand text-white' : 'border-line bg-surface text-transparent'}`} aria-hidden="true">
-                        ✓
-                      </span>
+                      <span className="mt-0.5 flex shrink-0"><Radio state={checked ? 'all' : 'none'} /></span>
                       <span className="min-w-0 flex-1">
                         <span className="block truncate text-sm font-bold text-ink">
                           {transaction.note || categoryLabel || 'Transaksi kartu kredit'}
@@ -300,7 +306,7 @@ export default function AccountPayment() {
           </div>
         )}
 
-        <div className="sticky bottom-20 z-10 flex items-center justify-between gap-3 rounded-[var(--radius-card)] border border-line bg-surface p-3 pl-4 shadow-[var(--shadow-card)] md:bottom-4">
+        <div className="sticky bottom-1 z-10 flex items-center justify-between gap-3 rounded-[var(--radius-card)] border border-line bg-surface p-3 pl-4 shadow-[var(--shadow-card)]">
           <dl className="min-w-0">
             <dt className="text-xs font-medium text-muted">{selectedIds.length} transaksi dipilih</dt>
             <dd className="truncate text-base font-extrabold tabular-nums text-expense">Rp {statFmt(selectedTotal)}</dd>
@@ -324,5 +330,16 @@ export default function AccountPayment() {
         />
       )}
     </PageContainer>
+  );
+}
+
+function Radio({ state }: { state: 'none' | 'some' | 'all' }) {
+  return (
+    <span
+      aria-hidden="true"
+      className={`flex h-6 w-6 items-center justify-center rounded-full border-2 transition-colors ${state === 'none' ? 'border-line bg-surface' : 'border-brand bg-surface'}`}
+    >
+      {state !== 'none' && <span className={`rounded-full bg-brand ${state === 'all' ? 'h-3 w-3' : 'h-1.5 w-1.5'}`} />}
+    </span>
   );
 }
