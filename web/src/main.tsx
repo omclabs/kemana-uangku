@@ -4,6 +4,9 @@ import './index.css'
 import App from './App.tsx'
 import { ThemeProvider } from './lib/theme'
 import { AmountVisibilityProvider } from './lib/amountVisibility'
+import { preloadCategoryIcons } from './lib/categoryIcons'
+
+preloadCategoryIcons()
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

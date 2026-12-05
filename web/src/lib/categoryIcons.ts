@@ -99,3 +99,15 @@ export function categoryIconUrl(name: string, parentName?: string | null, icon?:
   const key = icon && (CATEGORY_ICON_NAMES as readonly string[]).includes(icon) ? icon : (match(name) ?? match(parentName) ?? 'tag');
   return `/icons/categories/${key}.svg`;
 }
+
+// The whole set is about 34 tiny files, so fetch them once the page is idle.
+// Masked icons load lazily otherwise and pop in after the first paint.
+export function preloadCategoryIcons(): void {
+  const load = () => {
+    for (const name of CATEGORY_ICON_NAMES) {
+      new Image().src = `/icons/categories/${name}.svg`;
+    }
+  };
+  if ('requestIdleCallback' in window) window.requestIdleCallback(load);
+  else setTimeout(load, 1);
+}
