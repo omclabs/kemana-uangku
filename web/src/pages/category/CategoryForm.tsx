@@ -11,8 +11,9 @@ import Button from '../../components/Button';
 import Field from '../../components/Field';
 import { inputClass } from '../../components/fieldClass';
 import CategoryBadge from '../../components/CategoryBadge';
+import MaskIcon from '../../components/MaskIcon';
 import IconPicker from '../../components/IconPicker';
-import { CATEGORY_ICON_LABEL, CATEGORY_ICON_NAMES, categoryIconPath } from '../../lib/categoryIcons';
+import { CATEGORY_ICON_LABEL, CATEGORY_ICON_NAMES, categoryIconUrl } from '../../lib/categoryIcons';
 
 export default function CategoryForm() {
   const { id } = useParams<{ id: string }>();
@@ -140,9 +141,7 @@ export default function CategoryForm() {
             className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-base font-extrabold"
             style={{ background: previewVisual.soft, color: previewVisual.color }}
           >
-            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-              <path d={categoryIconPath(name || type, parentName, icon)} />
-            </svg>
+            <MaskIcon src={categoryIconUrl(name || type, parentName, icon)} size={22} />
           </span>
           <div className="min-w-0">
             <p className="truncate text-sm font-bold text-ink">{name || 'Kategori baru'}</p>

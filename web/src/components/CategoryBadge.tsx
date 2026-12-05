@@ -1,5 +1,6 @@
 import { categoryVisual } from '../lib/categories';
-import { categoryIconPath } from '../lib/categoryIcons';
+import { categoryIconUrl } from '../lib/categoryIcons';
+import MaskIcon from './MaskIcon';
 
 // Small square mark for a category: outline icon on a tinted chip.
 export default function CategoryBadge({ name, parentName, icon }: { name: string; parentName?: string | null; icon?: string | null }) {
@@ -10,9 +11,7 @@ export default function CategoryBadge({ name, parentName, icon }: { name: string
       className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg"
       style={{ background: visual.soft, color: visual.color }}
     >
-      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
-        <path d={categoryIconPath(name, parentName, icon)} />
-      </svg>
+      <MaskIcon src={categoryIconUrl(name, parentName, icon)} />
     </span>
   );
 }
