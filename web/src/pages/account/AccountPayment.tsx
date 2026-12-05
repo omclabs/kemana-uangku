@@ -1,11 +1,13 @@
 import { useEffect, useMemo, useState } from 'react';
-import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { useParams, useSearchParams } from 'react-router-dom';
 import PageContainer from '../../components/PageContainer';
 import TileLookup from '../../components/TileLookup';
+import AccountBadge from '../../components/AccountBadge';
+import { accountGroup } from '../../lib/accountGroups';
 import { ApiError, apiFetch } from '../../lib/api';
-import { categoryVisual } from '../../lib/categories';
 import { statFmt } from '../../lib/format';
 import { ChevronLeftIcon, ChevronRightIcon, WalletIcon } from '../../components/compactIcons';
+import PageHeader from '../../components/PageHeader';
 import type { Account, Category, Transaction } from '../../lib/types';
 import {
   fmtMDY, monthKey,
@@ -27,7 +29,6 @@ function buildStatementRange(anchor: Date, billingDate: number, offset: number) 
 
 export default function AccountPayment() {
   const { id } = useParams<{ id: string }>();
-  const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const [accounts, setAccounts] = useState<Account[]>([]);
   const [transactions, setTransactions] = useState<Transaction[]>([]);
@@ -66,7 +67,7 @@ export default function AccountPayment() {
       })
       .catch((nextError) => {
         if (!cancelled) {
-          setError(nextError instanceof ApiError ? nextError.message : 'Failed to load payment data');
+          setError(nextError instanceof ApiError ? nextError.message : 'Gagal memuat data pembayaran');
         }
       })
       .finally(() => {
@@ -87,13 +88,13 @@ export default function AccountPayment() {
   const ranges = useMemo(() => {
     if (billingDate === null) return [];
     return [
-      { key: 'previous', label: 'Previous', ...buildStatementRange(selectedMonth, billingDate, -1) },
-      { key: 'current', label: 'Current', ...buildStatementRange(selectedMonth, billingDate, 0) },
-      { key: 'next', label: 'Next', ...buildStatementRange(selectedMonth, billingDate, 1) },
+      { key: 'previous', label: 'Sebelumnya', ...buildStatementRange(selectedMonth, billingDate, -1) },
+      { key: 'current', label: 'Berjalan', ...buildStatementRange(selectedMonth, billingDate, 0) },
+      { key: 'next', label: 'Berikutnya', ...buildStatementRange(selectedMonth, billingDate, 1) },
     ] as const;
   }, [billingDate, selectedMonth]);
 
-  const accountName = (accountId: string | null) => accounts.find((item) => item.id === accountId)?.name ?? 'Unknown';
+  const accountName = (accountId: string | null) => accounts.find((item) => item.id === accountId)?.name ?? 'Tidak diketahui';
   const categoryName = (categoryId: string | null) => categories.find((item) => item.id === categoryId)?.name ?? '';
 
   const sections = useMemo(() => {
@@ -133,11 +134,11 @@ export default function AccountPayment() {
   async function handleSubmit() {
     if (!id) return;
     if (!paymentAccountId) {
-      setError('Select a payment account');
+      setError('Pilih akun pembayaran dulu');
       return;
     }
     if (selectedIds.length === 0) {
-      setError('Select at least one transaction');
+      setError('Pilih minimal satu transaksi');
       return;
     }
 
@@ -154,245 +155,144 @@ export default function AccountPayment() {
         }),
       });
       setSelectedIds([]);
-      setSuccess(`Payment saved: Rp ${statFmt(response.total_amount)}`);
+      setSuccess(`Pembayaran tersimpan: Rp ${statFmt(response.total_amount)}`);
       setLoading(true);
       setRefreshKey((current) => current + 1);
     } catch (nextError) {
-      setError(nextError instanceof ApiError ? nextError.message : 'Failed to save payment');
+      setError(nextError instanceof ApiError ? nextError.message : 'Gagal menyimpan pembayaran');
     } finally {
       setSaving(false);
     }
   }
 
   if (loading) {
-    return <PageContainer><p style={{ padding: 32, textAlign: 'center', color: 'var(--muted)' }}>Loading…</p></PageContainer>;
+    return <PageContainer><p className="py-10 text-center text-muted">Memuat…</p></PageContainer>;
   }
 
   if (!account || account.type !== 'credit_card' || billingDate === null) {
-    return <PageContainer><p style={{ padding: 32, textAlign: 'center', color: 'var(--expense)' }}>Credit card account not found.</p></PageContainer>;
+    return <PageContainer><p role="alert" className="py-10 text-center text-expense">Akun kartu kredit tidak ditemukan.</p></PageContainer>;
   }
 
-  return (
-    <PageContainer>
-      <div style={{
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'space-between',
-        gap: 12,
-        marginBottom: 18,
-        position: 'sticky',
-        top: 0,
-        zIndex: 15,
-        padding: '10px 0 12px',
-        background: 'color-mix(in srgb, var(--bg) 84%, transparent)',
-        backdropFilter: 'blur(10px)',
-        WebkitBackdropFilter: 'blur(10px)',
-        borderBottom: '1px solid color-mix(in srgb, var(--line) 75%, transparent)',
-      }}>
-        <button type="button" onClick={() => navigate(-1)} style={{
-          width: 38, height: 38, borderRadius: 12, flexShrink: 0,
-          border: '1px solid var(--line)', background: 'var(--surface)',
-          color: 'var(--muted)', display: 'flex', alignItems: 'center',
-          justifyContent: 'center', cursor: 'pointer',
-        }}>
-          <ChevronLeftIcon size={20} />
-        </button>
-        <h1 style={{ margin: 0, fontSize: 20, fontWeight: 800, letterSpacing: '-0.02em', color: 'var(--ink)', flex: 1 }}>
-          {account.name} Payment
-        </h1>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 2 }}>
-          <button type="button" onClick={() => setSelectedMonth((current) => new Date(current.getFullYear(), current.getMonth() - 1, 1))} style={{ width: 30, height: 30, border: 'none', background: 'transparent', color: 'var(--muted)', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', borderRadius: 8 }}>
-            <ChevronLeftIcon />
-          </button>
-          <span style={{ minWidth: 88, textAlign: 'center', fontSize: 13, fontWeight: 700, color: 'var(--ink)' }}>
-            {selectedMonth.toLocaleString('en', { month: 'short', year: 'numeric' })}
-          </span>
-          <button type="button" onClick={() => setSelectedMonth((current) => new Date(current.getFullYear(), current.getMonth() + 1, 1))} style={{ width: 30, height: 30, border: 'none', background: 'transparent', color: 'var(--muted)', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', borderRadius: 8 }}>
-            <ChevronRightIcon />
-          </button>
-        </div>
-      </div>
+  const stepClass = 'flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-xl border border-line bg-surface text-muted transition-colors hover:text-ink';
 
-      <div style={{ display: 'grid', gap: 12 }}>
-        <div style={{
-          background: 'var(--surface)',
-          border: '1px solid var(--line)',
-          borderRadius: 18,
-          padding: '14px 16px',
-        }}>
-          <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--muted)', textTransform: 'uppercase', letterSpacing: '.05em' }}>Payment account</div>
+  return (
+    <PageContainer wide>
+      <PageHeader
+        title={`Bayar ${account.name}`}
+        backTo={`/account/${account.id}/transaction`}
+        info="Pilih transaksi kartu yang akan dilunasi, lalu pilih akun sumber pembayaran."
+        actions={
+          <div className="flex items-center gap-1.5">
+            <button type="button" aria-label="Bulan sebelumnya" className={stepClass} onClick={() => setSelectedMonth((current) => new Date(current.getFullYear(), current.getMonth() - 1, 1))}>
+              <ChevronLeftIcon />
+            </button>
+            <span className="min-w-24 text-center text-sm font-bold text-ink">
+              {selectedMonth.toLocaleString('id-ID', { month: 'short', year: 'numeric' })}
+            </span>
+            <button type="button" aria-label="Bulan berikutnya" className={stepClass} onClick={() => setSelectedMonth((current) => new Date(current.getFullYear(), current.getMonth() + 1, 1))}>
+              <ChevronRightIcon />
+            </button>
+          </div>
+        }
+      />
+
+      <div className="mx-auto grid w-full max-w-3xl gap-4">
+        <div className="rounded-[var(--radius-card)] border border-line bg-surface p-4 shadow-[var(--shadow-card)]">
+          <p className="text-sm font-bold text-ink">Akun pembayaran</p>
           <button
             type="button"
             onClick={() => setPickerOpen(true)}
-            style={{
-              marginTop: 8,
-              width: '100%',
-              borderRadius: 14,
-              border: '1px solid var(--line)',
-              background: 'var(--surface-2)',
-              color: 'var(--ink)',
-              padding: '11px 12px',
-              fontSize: 14,
-              fontFamily: 'inherit',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-              gap: 10,
-              cursor: 'pointer',
-            }}
+            className="mt-2 flex min-h-12 w-full cursor-pointer items-center justify-between gap-3 rounded-xl border border-line bg-surface-2 px-3 text-left transition-colors hover:border-accent"
           >
-            <span style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0 }}>
-              <span style={{ color: 'var(--muted)', flexShrink: 0 }}><WalletIcon /></span>
-              <span style={{ fontWeight: 600, color: paymentAccountId ? 'var(--ink)' : 'var(--muted)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                {paymentAccountId ? accountName(paymentAccountId) : 'Select payment account'}
+            <span className="flex min-w-0 items-center gap-2.5">
+              <span className="flex shrink-0 text-muted"><WalletIcon /></span>
+              <span className={`truncate text-sm font-semibold ${paymentAccountId ? 'text-ink' : 'text-muted'}`}>
+                {paymentAccountId ? accountName(paymentAccountId) : 'Pilih akun pembayaran'}
               </span>
             </span>
-            <span style={{ color: 'var(--muted)', flexShrink: 0 }}><ChevronRightIcon /></span>
+            <span className="flex shrink-0 text-muted"><ChevronRightIcon /></span>
           </button>
         </div>
 
         {sections.map((section) => (
-          <section key={section.key} style={{
-            background: 'var(--surface)',
-            border: '1px solid var(--line)',
-            borderRadius: 20,
-            overflow: 'hidden',
-          }}>
-            <div style={{
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-              gap: 12,
-              padding: '12px 16px',
-              background: 'var(--surface-2)',
-              borderBottom: '1px solid var(--line)',
-            }}>
-              <div>
-                <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--muted)', textTransform: 'uppercase', letterSpacing: '.05em' }}>{section.label}</div>
-                <div style={{ marginTop: 2, fontSize: 13, fontWeight: 700, color: 'var(--ink)' }}>
+          <section key={section.key} className="overflow-hidden rounded-[var(--radius-card)] border border-line bg-surface shadow-[var(--shadow-card)]">
+            <div className="flex items-center justify-between gap-3 border-b border-line bg-surface-2 px-4 py-3">
+              <div className="min-w-0">
+                <p className="text-xs font-bold text-muted">{section.label}</p>
+                <p className="mt-0.5 text-sm font-bold text-ink">
                   {fmtMDY(section.start)} ~ {fmtMDY(statementCycleEndInclusive(section.endExclusive))}
-                </div>
+                </p>
               </div>
-              <div style={{ textAlign: 'right' }}>
-                <div style={{ fontSize: 11, color: 'var(--muted)', fontWeight: 600 }}>{section.items.length} items</div>
-                <div style={{ marginTop: 2, fontSize: 13, fontWeight: 800, color: 'var(--expense)' }}>Rp {statFmt(section.subtotal)}</div>
+              <div className="shrink-0 text-right">
+                <p className="text-xs font-medium text-muted">{section.items.length} transaksi</p>
+                <p className="mt-0.5 text-sm font-extrabold tabular-nums text-expense">Rp {statFmt(section.subtotal)}</p>
               </div>
             </div>
 
             {section.items.length === 0 && (
-              <p style={{ margin: 0, padding: '16px', fontSize: 13, color: 'var(--muted)', textAlign: 'center' }}>
-                No pending settlement transactions.
-              </p>
+              <p className="px-4 py-6 text-center text-sm text-muted">Tidak ada transaksi yang menunggu pelunasan.</p>
             )}
 
-            {section.items.map((transaction) => {
-              const checked = selectedIds.includes(transaction.id);
-              const categoryLabel = categoryName(transaction.category_id);
-              const visual = categoryVisual(categoryLabel || 'transfer');
-              return (
-                <button
-                  key={transaction.id}
-                  type="button"
-                  onClick={() => toggleSelected(transaction.id)}
-                  style={{
-                    width: '100%',
-                    display: 'flex',
-                    alignItems: 'flex-start',
-                    gap: 11,
-                    padding: '11px 16px',
-                    border: 'none',
-                    borderBottom: '1px solid var(--line)',
-                    background: checked ? 'color-mix(in srgb, var(--accent) 8%, var(--surface))' : 'var(--surface)',
-                    cursor: 'pointer',
-                    textAlign: 'left',
-                  }}
-                >
-                  <span style={{
-                    width: 38,
-                    height: 38,
-                    borderRadius: 11,
-                    flexShrink: 0,
-                    border: checked ? '1px solid var(--accent)' : '1px solid var(--line)',
-                    background: checked ? 'color-mix(in srgb, var(--accent) 16%, transparent)' : 'var(--surface-2)',
-                    color: checked ? 'var(--accent)' : 'var(--muted)',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    fontSize: 16,
-                    fontWeight: 800,
-                  }}>
-                    {checked ? '✓' : ''}
-                  </span>
-
-                  <div style={{ flex: 1, minWidth: 0 }}>
-                    <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--ink)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                      {transaction.note || categoryLabel || 'Credit card transaction'}
-                    </div>
-                    <div style={{ marginTop: 3, fontSize: 10.5, fontWeight: 600, color: 'var(--muted)' }}>
-                      {categoryLabel} · {fmtMDY(new Date(transaction.date * 1000))}
-                    </div>
-                    {transaction.payment_transaction_id && (
-                      <div style={{ marginTop: 4, fontSize: 10.5, fontWeight: 700, color: 'var(--accent)' }}>
-                        Paid by {transaction.payment_transaction_id}
-                      </div>
-                    )}
-                  </div>
-
-                  <div style={{ textAlign: 'right', flexShrink: 0 }}>
-                    <div style={{ fontSize: 13, fontWeight: 800, color: 'var(--expense)' }}>
-                      Rp {statFmt(transaction.amount)}
-                    </div>
-                    <div style={{ marginTop: 3, fontSize: 10.5, fontWeight: 600, color: visual.color }}>
-                      {accountName(transaction.account_id)}
-                    </div>
-                  </div>
-                </button>
-              );
-            })}
+            <ul className="divide-y divide-line">
+              {section.items.map((transaction) => {
+                const checked = selectedIds.includes(transaction.id);
+                const categoryLabel = categoryName(transaction.category_id);
+                return (
+                  <li key={transaction.id}>
+                    <button
+                      type="button"
+                      role="checkbox"
+                      aria-checked={checked}
+                      onClick={() => toggleSelected(transaction.id)}
+                      className={`flex min-h-16 w-full cursor-pointer items-start gap-3 px-4 py-3 text-left transition-colors ${checked ? 'bg-surface-2' : 'bg-surface hover:bg-surface-2'}`}
+                    >
+                      <span className={`mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-lg border text-sm font-extrabold ${checked ? 'border-brand bg-brand text-white' : 'border-line bg-surface text-transparent'}`} aria-hidden="true">
+                        ✓
+                      </span>
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate text-sm font-bold text-ink">
+                          {transaction.note || categoryLabel || 'Transaksi kartu kredit'}
+                        </span>
+                        <span className="mt-0.5 block text-xs font-medium text-muted">
+                          {categoryLabel ? `${categoryLabel} · ` : ''}{fmtMDY(new Date(transaction.date * 1000))}
+                        </span>
+                        {transaction.payment_transaction_id && (
+                          <span className="mt-1 block text-xs font-bold text-accent">Dibayar oleh {transaction.payment_transaction_id}</span>
+                        )}
+                      </span>
+                      <span className="shrink-0 text-right text-sm font-extrabold tabular-nums text-expense">
+                        Rp {statFmt(transaction.amount)}
+                      </span>
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
           </section>
         ))}
 
         {(error || success) && (
-          <div style={{
-            padding: '11px 14px',
-            borderRadius: 14,
-            border: `1px solid ${error ? 'color-mix(in srgb, var(--expense) 25%, transparent)' : 'color-mix(in srgb, var(--income) 25%, transparent)'}`,
-            background: error ? 'var(--expense-soft)' : 'var(--income-soft)',
-            color: error ? 'var(--expense)' : 'var(--income)',
-            fontSize: 13,
-            fontWeight: 600,
-          }}>
+          <div
+            role={error ? 'alert' : 'status'}
+            className={`rounded-xl px-3.5 py-2.5 text-sm font-medium ${error ? 'bg-expense-soft text-expense' : 'bg-income-soft text-income'}`}
+          >
             {error ?? success}
           </div>
         )}
 
-        <div style={{
-          position: 'sticky',
-          bottom: 12,
-          display: 'grid',
-          gap: 12,
-          background: 'color-mix(in srgb, var(--bg) 88%, transparent)',
-          backdropFilter: 'blur(10px)',
-          WebkitBackdropFilter: 'blur(10px)',
-          padding: '8px 0 4px',
-        }}>
-          <div style={{
-            display: 'grid',
-            gridTemplateColumns: 'repeat(2, minmax(0, 1fr))',
-            borderTop: '1px solid var(--line)',
-            borderBottom: '1px solid var(--line)',
-            background: 'var(--surface)',
-          }}>
-            <SummaryItem label="Selected" value={String(selectedIds.length)} color="var(--ink)" bordered />
-            <SummaryItem label="Total" value={`Rp ${statFmt(selectedTotal)}`} color="var(--expense)" />
-            <SummaryItem label="From" value={paymentAccountId ? accountName(paymentAccountId) : '—'} color="var(--ink)" bordered topBorder />
-            <SummaryItem label="To" value={account.name} color="var(--accent)" topBorder />
-          </div>
+        <div className="sticky bottom-20 z-10 space-y-3 rounded-[var(--radius-card)] border border-line bg-surface p-4 shadow-[var(--shadow-card)] md:bottom-4">
+          <dl className="grid grid-cols-2 gap-x-4 gap-y-3">
+            <SummaryItem label="Dipilih" value={`${selectedIds.length} transaksi`} />
+            <SummaryItem label="Total" value={`Rp ${statFmt(selectedTotal)}`} tone="expense" />
+            <SummaryItem label="Dari" value={paymentAccountId ? accountName(paymentAccountId) : '—'} />
+            <SummaryItem label="Ke" value={account.name} tone="accent" />
+          </dl>
           <Button block disabled={saving} onClick={handleSubmit}>
             {saving ? 'Menyimpan…' : 'Bayar yang dipilih'}
           </Button>
         </div>
       </div>
+
       {pickerOpen && (
         <TileLookup
           items={paymentAccounts}
@@ -400,6 +300,8 @@ export default function AccountPayment() {
           onSelect={setPaymentAccountId}
           onClose={() => setPickerOpen(false)}
           allowParentSelection
+          groupBy={(a) => accountGroup(a.type)}
+          icon={(a) => <AccountBadge name={a.name} type={a.type} />}
           title="Akun pembayaran"
         />
       )}
@@ -410,35 +312,17 @@ export default function AccountPayment() {
 function SummaryItem({
   label,
   value,
-  color,
-  bordered = false,
-  topBorder = false,
+  tone = 'ink',
 }: {
   label: string;
   value: string;
-  color: string;
-  bordered?: boolean;
-  topBorder?: boolean;
+  tone?: 'ink' | 'expense' | 'accent';
 }) {
+  const color = { ink: 'text-ink', expense: 'text-expense', accent: 'text-accent' }[tone];
   return (
-    <div style={{
-      padding: '12px 12px 11px',
-      minWidth: 0,
-      borderRight: bordered ? '1px solid var(--line)' : 'none',
-      borderTop: topBorder ? '1px solid var(--line)' : 'none',
-    }}>
-      <div style={{ fontSize: 10.5, fontWeight: 600, color: 'var(--muted)', whiteSpace: 'nowrap' }}>{label}</div>
-      <div style={{
-        marginTop: 4,
-        fontSize: 11,
-        lineHeight: 1.35,
-        fontWeight: 800,
-        color,
-        letterSpacing: '-.01em',
-        overflowWrap: 'anywhere',
-      }}>
-        {value}
-      </div>
+    <div className="min-w-0">
+      <dt className="text-xs font-medium text-muted">{label}</dt>
+      <dd className={`mt-0.5 break-words text-sm font-extrabold tabular-nums ${color}`}>{value}</dd>
     </div>
   );
 }
