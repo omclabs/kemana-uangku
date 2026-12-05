@@ -5,6 +5,7 @@ import PageHeader from '../../components/PageHeader';
 import { ChevronRightIcon } from '../../components/compactIcons';
 import { ApiError, apiFetch } from '../../lib/api';
 import { categoryVisual, initial } from '../../lib/categories';
+import { daysLabel, daysLeft, formatRunOutDate } from '../../lib/trackedItems';
 import type { TrackedItem } from '../../lib/types';
 
 type Urgency = 'habis' | 'segera' | 'mendatang';
@@ -15,30 +16,11 @@ const URGENCY_META: Record<Urgency, { title: string; hint: string; badge: string
   mendatang: { title: 'Mendatang', hint: 'Lebih dari 7 hari', badge: 'bg-surface-2 text-muted' },
 };
 
-const DAY = 86400;
-
-function daysLeft(item: TrackedItem, nowSec: number): number | null {
-  if (!item.estimated_run_out_at) return null;
-  return Math.ceil((item.estimated_run_out_at - nowSec) / DAY);
-}
-
 function urgencyOf(days: number | null): Urgency {
   if (days === null) return 'mendatang';
   if (days <= 0) return 'habis';
   if (days <= 7) return 'segera';
   return 'mendatang';
-}
-
-function daysLabel(days: number | null): string {
-  if (days === null) return 'Belum ada perkiraan';
-  if (days < 0) return `Terlambat ${Math.abs(days)} hari`;
-  if (days === 0) return 'Habis hari ini';
-  return `${days} hari lagi`;
-}
-
-function formatDate(unix: number | null | undefined): string {
-  if (!unix) return '-';
-  return new Date(unix * 1000).toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' });
 }
 
 const numberFmt = new Intl.NumberFormat('id-ID', { maximumFractionDigits: 1 });
@@ -72,7 +54,7 @@ function AlertCard({ item, days }: { item: TrackedItem; days: number | null }) {
         ) : null}
         <div className="mt-2 flex flex-wrap items-center gap-2">
           <span className={`rounded-full px-2.5 py-1 text-xs font-bold ${meta.badge}`}>{daysLabel(days)}</span>
-          <span className="text-xs font-medium text-muted">{formatDate(item.estimated_run_out_at)}</span>
+          <span className="text-xs font-medium text-muted">{formatRunOutDate(item.estimated_run_out_at)}</span>
         </div>
       </div>
 
