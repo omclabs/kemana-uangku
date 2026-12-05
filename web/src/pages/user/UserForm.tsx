@@ -5,6 +5,7 @@ import PageHeader from '../../components/PageHeader';
 import StyledSelect from '../../components/StyledSelect';
 import { ApiError, apiFetch, getUser, setStoredUser } from '../../lib/api';
 import type { Account, Role, User, UserInput } from '../../lib/types';
+import Button from '../../components/Button';
 
 const inputStyle: CSSProperties = {
   width: '100%',
@@ -281,26 +282,9 @@ export default function UserForm() {
 
           {error && <p style={{ margin: 0, fontSize: 13, color: 'var(--expense)' }}>{error}</p>}
 
-          <button
-            type="submit"
-            disabled={saving}
-            style={{
-              width: '100%',
-              border: 'none',
-              borderRadius: 18,
-              padding: '14px 16px',
-              background: 'linear-gradient(135deg, var(--accent), var(--accent-2))',
-              color: '#fff',
-              fontFamily: 'inherit',
-              fontSize: 14.5,
-              fontWeight: 700,
-              cursor: saving ? 'wait' : 'pointer',
-              boxShadow: '0 10px 20px -10px var(--accent)',
-              opacity: saving ? 0.7 : 1,
-            }}
-          >
-            {saving ? 'Saving…' : isEdit ? 'Save changes' : 'Add user'}
-          </button>
+          <Button type="submit" block disabled={saving}>
+            {saving ? 'Menyimpan…' : isEdit ? 'Simpan perubahan' : 'Tambah pengguna'}
+          </Button>
         </div>
       </form>
     </PageContainer>

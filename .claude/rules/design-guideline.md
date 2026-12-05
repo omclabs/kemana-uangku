@@ -31,7 +31,7 @@ Applies to every screen in `web/`. Reference screens: `src/pages/Login.tsx`, `sr
 - Breakpoints: phone below 768px, tablet 768 to 1023px, desktop 1024px and up. Check each screen at 390, 820 and 1440 wide in light and dark.
 - Wrap pages in `PageContainer`. Use `wide` for dashboards and card grids, default width for forms and lists.
 - Phone is one column. Tablet and desktop use `grid` with `md:` and `lg:` column spans. Never rely on horizontal scroll.
-- Page header: title, optional back button (`PageHeader backTo`), one primary action on the right.
+- Page header: title, optional back button (`PageHeader backTo`), one primary text `Button` on the right.
 
 ## 5. Navigation
 - Single source of truth is `src/lib/nav.tsx`. Never hard-code nav items in components.
@@ -54,6 +54,16 @@ Applies to every screen in `web/`. Reference screens: `src/pages/Login.tsx`, `sr
 - Progress bars use `role="progressbar"` with `aria-valuenow`. Fill is `--accent`, or `--expense` when over budget.
 - Group lists by meaning (urgency, category), not by default dates, and sort by the field the user decides on.
 - Clickable rows are real `button` or `a` elements with a visible focus ring (the global `:focus-visible` rule), never a clickable `div`.
+
+## 7a. Buttons (call to action)
+- Every call to action uses `src/components/Button.tsx`: `Button` for actions, `LinkButton` for navigation. Do not hand-style a CTA with inline styles or ad-hoc Tailwind.
+- A CTA is always a text label. Never an icon alone, and never an icon mixed in with the label.
+- Icon-only buttons are for utilities only: back, close, theme, hide amounts, month steppers. They are 44px, outlined (`border-line bg-surface`), and always have an `aria-label`.
+- Variants: `primary` (solid `bg-brand`, one per screen region), `secondary` (outlined, for Batal and the second choice), `danger` (soft rose, for Hapus).
+- Size: `min-h-11` in page headers and toolbars, `block` (`min-h-12 w-full`) for form submit and dialogs. Radius `rounded-xl`.
+- Standard verbs: Simpan, Simpan perubahan (edit forms), Tambah + noun (create), Ubah + noun, Hapus, Batal, Kembali, Lanjut. In loading state use "Menyimpan…" or "Menghapus…".
+- Form action row: stacked on phone with primary first, side by side on `sm` and up with primary on the right (`flex flex-col gap-3 sm:flex-row-reverse`). Destructive action sits below in its own `danger` block button.
+- No floating round "+" buttons. A create action is a labelled `Button` in the page header, or a fixed labelled `Button` when the screen has no header action.
 
 ## 8. Motion and accessibility
 - Motion is for state change only (hover, press, route). Duration 150 to 300ms. No endless loops. `prefers-reduced-motion` is already honoured globally and must stay.

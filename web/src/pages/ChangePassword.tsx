@@ -4,6 +4,7 @@ import { ApiError, apiFetch, clearSession, getUser } from '../lib/api';
 import PageContainer from '../components/PageContainer';
 import FieldRow from '../components/FieldRow';
 import { ChevronLeftIcon, LockIcon } from '../components/compactIcons';
+import Button from '../components/Button';
 
 function ShieldIcon() {
   return <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>;
@@ -149,31 +150,13 @@ export default function ChangePassword() {
             </div>
           )}
 
-          <div style={{ display: 'flex', gap: 10, paddingTop: 4 }}>
-            <div style={{ flex: 1, position: 'relative' }}>
-              <div style={{
-                position: 'absolute', inset: 4, borderRadius: 14,
-                background: 'linear-gradient(135deg, var(--accent), var(--accent-2))',
-                filter: 'blur(12px)', opacity: saving ? 0.3 : 0.5, transition: 'opacity .2s',
-              }} />
-              <button type="submit" disabled={saving} style={{
-                position: 'relative', width: '100%', border: 'none', borderRadius: 16, padding: '14px 0',
-                background: 'linear-gradient(135deg, var(--accent), var(--accent-2))',
-                color: '#fff', fontSize: 15, fontWeight: 800, fontFamily: 'inherit',
-                cursor: saving ? 'wait' : 'pointer', opacity: saving ? 0.7 : 1,
-                boxShadow: '0 8px 20px -6px var(--accent)', transition: 'opacity .2s',
-              }}>
-                {saving ? 'Saving…' : 'Update password'}
-              </button>
-            </div>
-            <button type="button" onClick={() => navigate('/config')} style={{
-              flex: 1, borderRadius: 16, padding: '14px 0',
-              border: '1.5px solid var(--line)', background: 'var(--surface)',
-              color: 'var(--muted)', fontSize: 15, fontWeight: 700,
-              fontFamily: 'inherit', cursor: 'pointer',
-            }}>
-              Cancel
-            </button>
+          <div className="flex flex-col gap-3 pt-1 sm:flex-row-reverse">
+            <Button type="submit" block disabled={saving}>
+              {saving ? 'Menyimpan…' : 'Ubah kata sandi'}
+            </Button>
+            <Button variant="secondary" block onClick={() => navigate('/config')}>
+              Batal
+            </Button>
           </div>
         </div>
       </form>

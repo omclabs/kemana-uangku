@@ -6,6 +6,7 @@ import ToggleSwitch from '../../components/ToggleSwitch';
 import { ApiError, apiFetch } from '../../lib/api';
 import { ACCOUNT_TYPES, type Account, type AccountInput, type AccountType } from '../../lib/types';
 import PageContainer from '../../components/PageContainer';
+import Button from '../../components/Button';
 
 function formatNumberInput(raw: string): string {
   if (raw === '' || raw === '-') return raw;
@@ -422,21 +423,9 @@ export default function AccountForm() {
             </div>
           )}
 
-          <button
-            type="submit"
-            disabled={saving}
-            style={{
-              width: '100%', border: 'none', borderRadius: 16, padding: '14px 0',
-              background: 'linear-gradient(135deg, var(--accent), var(--accent-2))',
-              color: '#fff', fontSize: 15, fontWeight: 800,
-              fontFamily: 'inherit', cursor: saving ? 'wait' : 'pointer',
-              opacity: saving ? 0.7 : 1,
-              boxShadow: '0 8px 20px -6px var(--accent)',
-              transition: 'opacity .2s',
-            }}
-          >
-            {saving ? 'Saving…' : isEdit ? 'Save changes' : 'Add account'}
-          </button>
+          <Button type="submit" block disabled={saving}>
+            {saving ? 'Menyimpan…' : isEdit ? 'Simpan perubahan' : 'Tambah akun'}
+          </Button>
         </div>
       </form>
     </PageContainer>

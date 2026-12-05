@@ -2,9 +2,9 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import PageContainer from '../../components/PageContainer';
 import PageHeader from '../../components/PageHeader';
-import { PlusIcon } from '../../components/icons';
 import { ApiError, apiFetch } from '../../lib/api';
 import type { User } from '../../lib/types';
+import { LinkButton } from '../../components/Button';
 
 function Chevron({ size = 16 }: { size?: number }) {
   return (
@@ -52,18 +52,7 @@ export default function UserList() {
         backTo="/config"
         info="Manage app access and roles."
         actions={(
-          <Link
-            to="/config/users/new"
-            aria-label="Add user"
-            style={{
-              display: 'flex', alignItems: 'center', justifyContent: 'center',
-              width: 40, height: 40, borderRadius: 13,
-              background: 'linear-gradient(135deg, var(--accent), var(--accent-2))',
-              color: '#fff', boxShadow: '0 8px 16px -6px var(--accent)',
-            }}
-          >
-            <PlusIcon className="h-5 w-5" />
-          </Link>
+          <LinkButton to="/config/users/new">Tambah pengguna</LinkButton>
         )}
       />
 

@@ -1,5 +1,6 @@
 import { useNavigate } from 'react-router-dom';
 import { LockIcon } from './compactIcons';
+import Button from './Button';
 
 export default function ForbiddenNotice() {
   const navigate = useNavigate();
@@ -38,18 +39,9 @@ export default function ForbiddenNotice() {
           You don&apos;t have permission to view this page. Contact an admin if you think this is a mistake.
         </p>
 
-        <button
-          type="button"
-          onClick={() => navigate(-1)}
-          style={{
-            width: '100%', padding: '11px 16px', border: 'none', borderRadius: 13,
-            background: 'linear-gradient(135deg, var(--accent), var(--accent-2))',
-            color: '#fff', fontSize: 13.5, fontWeight: 700, cursor: 'pointer',
-            boxShadow: '0 8px 16px -6px var(--accent)',
-          }}
-        >
-          Go back
-        </button>
+        <Button block onClick={() => navigate(-1)}>
+          Kembali
+        </Button>
       </div>
     </div>
   );

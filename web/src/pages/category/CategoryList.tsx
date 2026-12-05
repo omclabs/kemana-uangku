@@ -9,6 +9,7 @@ import { ApiError, apiFetch } from '../../lib/api';
 import { categoryVisual, initial } from '../../lib/categories';
 import { statFmt } from '../../lib/format';
 import { CATEGORY_TYPES, type Category, type CategoryType } from '../../lib/types';
+import { LinkButton } from '../../components/Button';
 
 const TYPE_META: Record<CategoryType, { label: string; icon: ReactNode }> = {
   income: {
@@ -84,18 +85,7 @@ export default function CategoryList() {
         title="Categories"
         backTo="/config"
         actions={(
-          <Link
-            to="/config/categories/new"
-            aria-label="Add category"
-            style={{
-              display: 'flex', alignItems: 'center', justifyContent: 'center',
-              width: 40, height: 40, borderRadius: 13,
-              background: 'linear-gradient(135deg, var(--accent), var(--accent-2))',
-              color: '#fff', boxShadow: '0 8px 16px -6px var(--accent)',
-            }}
-          >
-            <PlusIcon className="h-5 w-5" />
-          </Link>
+          <LinkButton to="/config/categories/new">Tambah kategori</LinkButton>
         )}
       />
 

@@ -10,6 +10,7 @@ import { toDatetimeLocal, fromDatetimeLocal } from '../../lib/date';
 import { WalletIcon, TagIcon } from '../../components/compactIcons';
 import { statFmt } from '../../lib/format';
 import type { Account, Category, CsvImportCommitInput, CsvImportDraft, CsvImportDraftItem } from '../../lib/types';
+import Button from '../../components/Button';
 
 function CalendarIcon() {
   return <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>;
@@ -251,13 +252,9 @@ export default function TransactionCsvImport() {
           </p>
         </div>
 
-        <button
-          type="submit"
-          disabled={uploading}
-          className="rounded-2xl bg-gradient-to-br from-accent to-accent-2 px-4 py-3 text-sm font-semibold text-white shadow-[0_8px_18px_-10px_var(--accent)] disabled:opacity-50"
-        >
-          {uploading ? 'Parsing CSV...' : 'Preview CSV'}
-        </button>
+        <Button type="submit" disabled={uploading} className="self-start">
+          {uploading ? 'Memproses CSV…' : 'Pratinjau CSV'}
+        </Button>
       </form>
 
       {error && <p className="mt-4 text-sm text-expense">{error}</p>}
@@ -360,14 +357,9 @@ export default function TransactionCsvImport() {
                 ? 'Submit is blocked until every included row has description and amount.'
                 : 'All included rows are valid.'}
             </p>
-            <button
-              type="button"
-              disabled={saving || includedCount === 0 || hasInvalidIncludedRow}
-              onClick={handleCommit}
-              className="rounded-2xl bg-gradient-to-br from-accent to-accent-2 px-4 py-3 text-sm font-semibold text-white shadow-[0_8px_18px_-10px_var(--accent)] disabled:opacity-50"
-            >
-              {saving ? 'Importing...' : 'Import Transactions'}
-            </button>
+            <Button disabled={saving || includedCount === 0 || hasInvalidIncludedRow} onClick={handleCommit}>
+              {saving ? 'Mengimpor…' : 'Impor transaksi'}
+            </Button>
           </div>
         </section>
       )}

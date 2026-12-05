@@ -11,14 +11,7 @@ import {
   fmtMD, fmtMDY, monthKey, toDatetimePreset, dateKey,
   statementCycleStart, nextStatementCycleStart, statementCycleEndInclusive,
 } from '../../lib/dateUtils';
-
-function PlusIcon() {
-  return (
-    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.5} strokeLinecap="round" strokeLinejoin="round">
-      <path d="M12 5v14M5 12h14" />
-    </svg>
-  );
-}
+import Button from '../../components/Button';
 
 function ListIcon() {
   return (
@@ -1114,28 +1107,12 @@ export default function AccountTransactions() {
           {tab === 'monthly' && <MonthlyView months={yearMonths} expandedMonth={selectedMonth.getMonth()} />}
         </div>
 
-        <button
+        <Button
+          className="fixed bottom-20 right-5 z-20 shadow-[var(--shadow-card)] md:bottom-6"
           onClick={() => navigate(`/transactions/new?account_id=${id}&date=${encodeURIComponent(toDatetimePreset(Math.floor(Date.now() / 1000)))}`)}
-          style={{
-            position: 'fixed',
-            right: 20,
-            bottom: 76,
-            width: 52,
-            height: 52,
-            borderRadius: '50%',
-            border: 'none',
-            background: 'linear-gradient(135deg, var(--accent), var(--accent-2))',
-            color: '#fff',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            cursor: 'pointer',
-            boxShadow: '0 8px 20px -6px var(--accent)',
-            zIndex: 20,
-          }}
         >
-          <PlusIcon />
-        </button>
+          Tambah transaksi
+        </Button>
       </div>
     </div>
   );

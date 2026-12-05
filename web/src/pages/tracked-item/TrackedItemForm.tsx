@@ -6,6 +6,7 @@ import PageHeader from '../../components/PageHeader';
 import { ApiError, apiFetch } from '../../lib/api';
 import { categoryVisual, initial } from '../../lib/categories';
 import type { Category, TrackedItem, TrackedItemInput, TrackedItemRefill } from '../../lib/types';
+import Button from '../../components/Button';
 
 const UNIT_SUGGESTIONS = ['kWh', 'bottle', 'kg', 'pack', 'gallon', 'tabung'];
 
@@ -268,13 +269,9 @@ export default function TrackedItemForm() {
           {error && <p style={{ fontSize: 13, color: 'var(--expense)', margin: 0 }}>{error}</p>}
 
           <div style={{ paddingTop: 2 }}>
-            <button
-              type="submit"
-              disabled={saving}
-              style={{ width: '100%', padding: 15, border: 'none', borderRadius: 16, background: 'linear-gradient(135deg, var(--accent), var(--accent-2))', color: '#fff', fontSize: 15, fontWeight: 800, fontFamily: 'inherit', cursor: 'pointer', boxShadow: '0 12px 22px -10px var(--accent)', opacity: saving ? 0.5 : 1 }}
-            >
-              {saving ? 'Saving…' : isEdit ? 'Save changes' : 'Add tracked item'}
-            </button>
+            <Button type="submit" block disabled={saving}>
+              {saving ? 'Menyimpan…' : isEdit ? 'Simpan perubahan' : 'Tambah barang'}
+            </Button>
           </div>
         </div>
       </form>

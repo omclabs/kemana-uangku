@@ -11,6 +11,7 @@ import {
   fmtMDY, monthKey,
   statementCycleStart, nextStatementCycleStart, statementCycleEndInclusive,
 } from '../../lib/dateUtils';
+import Button from '../../components/Button';
 
 function parseMonthKey(value: string | null): Date | null {
   if (!value || !/^\d{4}-\d{2}$/.test(value)) return null;
@@ -387,26 +388,9 @@ export default function AccountPayment() {
             <SummaryItem label="From" value={paymentAccountId ? accountName(paymentAccountId) : '—'} color="var(--ink)" bordered topBorder />
             <SummaryItem label="To" value={account.name} color="var(--accent)" topBorder />
           </div>
-          <button
-            type="button"
-            disabled={saving}
-            onClick={handleSubmit}
-            style={{
-              border: 'none',
-              borderRadius: 18,
-              padding: '14px 16px',
-              background: 'linear-gradient(135deg, var(--accent), var(--accent-2))',
-              color: '#fff',
-              fontSize: 15,
-              fontWeight: 800,
-              fontFamily: 'inherit',
-              cursor: saving ? 'wait' : 'pointer',
-              opacity: saving ? 0.7 : 1,
-              boxShadow: '0 8px 20px -6px var(--accent)',
-            }}
-          >
-            {saving ? 'Saving…' : 'Pay selected'}
-          </button>
+          <Button block disabled={saving} onClick={handleSubmit}>
+            {saving ? 'Menyimpan…' : 'Bayar yang dipilih'}
+          </Button>
         </div>
       </div>
       {pickerOpen && (

@@ -14,6 +14,7 @@ import ToggleSwitch from '../../components/ToggleSwitch';
 import FieldRow from '../../components/FieldRow';
 import { ChevronRightIcon, TagIcon, WalletIcon } from '../../components/compactIcons';
 import { toDatetimePreset as toDatetimeLocal } from '../../lib/dateUtils';
+import Button from '../../components/Button';
 
 // ── Inlined icons ──────────────────────────────────────────────────
 function CalcIcon()       { return <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><rect x="4" y="2" width="16" height="20" rx="2"/><path d="M8 6h8M8 10h8M8 14h4M8 18h2"/></svg>; }
@@ -818,50 +819,19 @@ export default function TransactionForm() {
           )}
 
           {/* ── Save / Cancel ─────────────────────────────────────── */}
-          <div style={{ display: 'flex', gap: 10, paddingTop: 4 }}>
-            <button type="button" disabled={saving || deleting} onClick={() => navigate('/transactions')} style={{
-              flex: 1, borderRadius: 16, padding: '13px 0',
-              border: '1.5px solid var(--line)', background: 'var(--surface)',
-              color: 'var(--muted)', fontSize: 14, fontWeight: 700,
-              fontFamily: 'inherit', cursor: saving || deleting ? 'wait' : 'pointer',
-              opacity: saving || deleting ? 0.7 : 1,
-            }}>
-              Cancel
-            </button>
-            <div style={{ flex: 1, position: 'relative' }}>
-              <div style={{
-                position: 'absolute', inset: 4, borderRadius: 14,
-                background: 'linear-gradient(135deg, var(--accent), var(--accent-2))',
-                filter: 'blur(12px)', opacity: saving || deleting ? 0.3 : 0.5, transition: 'opacity .2s',
-              }} />
-              <button type="submit" disabled={saving || deleting} style={{
-                position: 'relative', width: '100%', border: 'none', borderRadius: 16, padding: '13px 0',
-                background: 'linear-gradient(135deg, var(--accent), var(--accent-2))',
-                color: '#fff', fontSize: 14, fontWeight: 800, fontFamily: 'inherit',
-                cursor: saving || deleting ? 'wait' : 'pointer', opacity: saving || deleting ? 0.7 : 1,
-                boxShadow: '0 8px 20px -6px var(--accent)', transition: 'opacity .2s',
-              }}>
-                {saving ? 'Saving…' : isEdit ? 'Save changes' : continueMode ? 'Continue' : 'Add transaction'}
-              </button>
-            </div>
+          <div className="flex flex-col gap-3 pt-1 sm:flex-row-reverse">
+            <Button type="submit" block disabled={saving || deleting}>
+              {saving ? 'Menyimpan…' : isEdit ? 'Simpan perubahan' : continueMode ? 'Lanjut' : 'Tambah transaksi'}
+            </Button>
+            <Button variant="secondary" block disabled={saving || deleting} onClick={() => navigate('/transactions')}>
+              Batal
+            </Button>
           </div>
 
           {isEdit && (
-            <button type="button" disabled={saving || deleting} onClick={() => setDeleteOpen(true)} style={{
-              width: '100%',
-              borderRadius: 16,
-              padding: '13px 0',
-              border: '1px solid color-mix(in srgb, var(--expense) 28%, transparent)',
-              background: 'var(--expense-soft)',
-              color: 'var(--expense)',
-              fontSize: 13,
-              fontWeight: 800,
-              fontFamily: 'inherit',
-              cursor: saving || deleting ? 'wait' : 'pointer',
-              opacity: saving || deleting ? 0.7 : 1,
-            }}>
-              {deleting ? 'Deleting…' : 'Delete transaction'}
-            </button>
+            <Button variant="danger" block disabled={saving || deleting} onClick={() => setDeleteOpen(true)}>
+              {deleting ? 'Menghapus…' : 'Hapus transaksi'}
+            </Button>
           )}
 
         </div>
@@ -924,7 +894,7 @@ export default function TransactionForm() {
             }}
           >
             <h2 style={{ margin: 0, fontSize: 18, fontWeight: 700, color: 'var(--ink)' }}>
-              Delete Transaction
+              Hapus transaksi
             </h2>
             <p style={{ margin: '10px 0 0', fontSize: 13, lineHeight: 1.5, color: 'var(--muted)' }}>
               This will remove the transaction from the active ledger and automatically update the account balance and monthly summaries.
@@ -933,44 +903,20 @@ export default function TransactionForm() {
               This action can be reversed later from the database only, not from the current app UI.
             </p>
 
-            <div style={{ display: 'flex', gap: 10, marginTop: 18 }}>
-              <button
-                type="button"
+            <div className="mt-5 flex gap-3">
+              <Button
+                variant="secondary"
+                block
                 onClick={() => {
                   if (deleting) return;
                   setDeleteOpen(false);
                 }}
-                style={{
-                  flex: 1,
-                  borderRadius: 14,
-                  border: '1px solid var(--line)',
-                  background: 'var(--surface)',
-                  color: 'var(--ink)',
-                  padding: '12px 14px',
-                  fontWeight: 600,
-                  cursor: deleting ? 'default' : 'pointer',
-                }}
               >
-                Cancel
-              </button>
-              <button
-                type="button"
-                disabled={deleting}
-                onClick={handleDelete}
-                style={{
-                  flex: 1,
-                  borderRadius: 14,
-                  border: '1px solid var(--expense)',
-                  background: 'var(--expense)',
-                  color: '#fff',
-                  padding: '12px 14px',
-                  fontWeight: 700,
-                  cursor: deleting ? 'progress' : 'pointer',
-                  opacity: deleting ? 0.7 : 1,
-                }}
-              >
-                {deleting ? 'Deleting…' : 'Delete'}
-              </button>
+                Batal
+              </Button>
+              <Button variant="danger" block disabled={deleting} onClick={handleDelete}>
+                {deleting ? 'Menghapus…' : 'Hapus'}
+              </Button>
             </div>
           </div>
         </div>

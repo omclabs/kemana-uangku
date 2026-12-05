@@ -1,7 +1,6 @@
 import type { CSSProperties, ReactNode } from 'react';
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { PlusIcon } from '../../components/icons';
 import { EyeIcon } from '../../components/compactIcons';
 import SummaryStrip from '../../components/SummaryStrip';
 import { ApiError, apiFetch, getUser } from '../../lib/api';
@@ -9,6 +8,7 @@ import { categoryVisual, initial } from '../../lib/categories';
 import { trimCompactDecimals } from '../../lib/format';
 import { ACCOUNT_TYPES, type Account, type AccountType } from '../../lib/types';
 import PageContainer from '../../components/PageContainer';
+import { LinkButton } from '../../components/Button';
 
 const fmt = new Intl.NumberFormat('id-ID', {
   style: 'currency', currency: 'IDR', maximumFractionDigits: 0,
@@ -197,18 +197,7 @@ export default function AccountList() {
             <EyeIcon open={!visibleOnly} size={20} strokeWidth={1.8} />
           </button>
           {!isReimbursement && (
-            <Link
-              to="/accounts/new"
-              aria-label="Add account"
-              style={{
-                width: 40, height: 40, borderRadius: 13, flexShrink: 0,
-                background: 'linear-gradient(135deg, var(--accent), var(--accent-2))',
-                color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center',
-                boxShadow: '0 8px 16px -6px var(--accent)', textDecoration: 'none',
-              }}
-            >
-              <PlusIcon className="h-5 w-5" />
-            </Link>
+            <LinkButton to="/accounts/new">Tambah akun</LinkButton>
           )}
         </div>
       </div>

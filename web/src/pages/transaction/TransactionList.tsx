@@ -13,6 +13,7 @@ import {
   DAY_MS, WEEKDAYS, startOfDay, sameDay, weekStart,
   fmtMD, toDatetimePreset, dateKey,
 } from '../../lib/dateUtils';
+import Button from '../../components/Button';
 
 // ── Inlined icons ──────────────────────────────────────────────────
 function PlusIcon({ size = 20 }: { size?: number } = {})  { return <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="M12 4.5v15m7.5-7.5h-15"/></svg>; }
@@ -645,21 +646,13 @@ export default function TransactionList() {
           )}
           {!selectionMode && (
             <div style={{ position: 'relative' }}>
-              <button
-                type="button"
+              <Button
+                aria-haspopup="menu"
+                aria-expanded={fabOpen}
                 onClick={() => setFabOpen((open) => !open)}
-                aria-label={fabOpen ? 'Close menu' : 'Add transaction'}
-                style={{
-                  width: 36, height: 36, borderRadius: 12, flexShrink: 0, border: 'none', cursor: 'pointer',
-                  background: 'linear-gradient(135deg, var(--accent), var(--accent-2))',
-                  color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center',
-                  boxShadow: '0 8px 16px -6px var(--accent)',
-                }}
               >
-                <span style={{ display: 'flex', transition: 'transform .18s ease', transform: fabOpen ? 'rotate(45deg)' : 'rotate(0deg)' }}>
-                  <PlusIcon size={18} />
-                </span>
-              </button>
+                {fabOpen ? 'Tutup' : 'Tambah'}
+              </Button>
               {fabOpen && (
                 <div style={{
                   position: 'absolute', top: 'calc(100% + 8px)', right: 0, zIndex: 20,
@@ -667,11 +660,11 @@ export default function TransactionList() {
                 }}>
                   {!isReimbursement && (
                     <Link to="/transactions/import-csv" onClick={() => setFabOpen(false)} style={fabMenuItemStyle}>
-                      Import
+                      Impor CSV
                     </Link>
                   )}
                   <Link to="/transactions/new" onClick={() => setFabOpen(false)} style={fabMenuItemStyle}>
-                    Add transaction
+                    Tambah transaksi
                   </Link>
                 </div>
               )}

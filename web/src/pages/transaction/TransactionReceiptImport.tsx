@@ -11,6 +11,7 @@ import type {
   ReceiptImportDraft,
   ReceiptImportDraftItem,
 } from '../../lib/types';
+import Button from '../../components/Button';
 
 const formatter = new Intl.NumberFormat('id-ID', {
   style: 'currency',
@@ -258,13 +259,9 @@ Voucher member,-5000,2026-06-16,,true,voucher`}</pre>
           </p>
         </div>
 
-        <button
-          type="submit"
-          disabled={uploading}
-          className="rounded-2xl bg-gradient-to-br from-accent to-accent-2 px-4 py-3 text-sm font-semibold text-white shadow-[0_8px_18px_-10px_var(--accent)] disabled:opacity-50"
-        >
-          {uploading ? 'Parsing CSV...' : 'Preview CSV'}
-        </button>
+        <Button type="submit" disabled={uploading} className="self-start">
+          {uploading ? 'Memproses CSV…' : 'Pratinjau CSV'}
+        </Button>
       </form>
 
       {error && <p className="mt-4 text-sm text-expense">{error}</p>}
@@ -416,14 +413,9 @@ Voucher member,-5000,2026-06-16,,true,voucher`}</pre>
                   ? 'Included total does not match the detected receipt total.'
                   : 'All included rows are valid.'}
             </p>
-            <button
-              type="button"
-              disabled={saving || includedCount === 0 || hasInvalidIncludedRow}
-              onClick={handleCommit}
-              className="rounded-2xl bg-gradient-to-br from-accent to-accent-2 px-4 py-3 text-sm font-semibold text-white shadow-[0_8px_18px_-10px_var(--accent)] disabled:opacity-50"
-            >
-              {saving ? 'Importing...' : 'Import Receipt'}
-            </button>
+            <Button disabled={saving || includedCount === 0 || hasInvalidIncludedRow} onClick={handleCommit}>
+              {saving ? 'Mengimpor…' : 'Impor struk'}
+            </Button>
           </div>
         </section>
       )}

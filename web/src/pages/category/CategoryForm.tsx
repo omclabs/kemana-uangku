@@ -7,6 +7,7 @@ import { ApiError, apiFetch } from '../../lib/api';
 import { categoryVisual, initial } from '../../lib/categories';
 import { CATEGORY_TYPES, type Category, type CategoryInput, type CategoryType } from '../../lib/types';
 import PageContainer from '../../components/PageContainer';
+import Button from '../../components/Button';
 
 export default function CategoryForm() {
   const { id } = useParams<{ id: string }>();
@@ -218,13 +219,9 @@ export default function CategoryForm() {
         {error && <p className="text-sm text-expense">{error}</p>}
 
         <div className="pt-2">
-          <button
-            type="submit"
-            disabled={saving}
-            className="w-full rounded-2xl bg-gradient-to-br from-accent to-accent-2 px-4 py-3 text-sm font-semibold text-white shadow-[0_8px_20px_-6px_var(--accent)] disabled:opacity-50"
-          >
-            {saving ? 'Saving…' : isEdit ? 'Save changes' : 'Add category'}
-          </button>
+          <Button type="submit" block disabled={saving}>
+            {saving ? 'Menyimpan…' : isEdit ? 'Simpan perubahan' : 'Tambah kategori'}
+          </Button>
         </div>
       </form>
 
