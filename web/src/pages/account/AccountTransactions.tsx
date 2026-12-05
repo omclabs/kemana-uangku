@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { categoryVisual } from '../../lib/categories';
+import MaskIcon from '../../components/MaskIcon';
+import { categoryIconUrl } from '../../lib/categoryIcons';
 import { ApiError, apiFetch } from '../../lib/api';
 import { statFmt, truncateNote } from '../../lib/format';
 import { ChevronLeftIcon, ChevronRightIcon } from '../../components/compactIcons';
@@ -526,7 +528,7 @@ export default function AccountTransactions() {
                                 <path d={isDeposit ? 'M5 12h14M15 6l6 6-6 6' : 'M19 12H5M9 6l-6 6 6 6'} />
                               </svg>
                             ) : (
-                              (category?.name ?? 'T').trim()[0].toUpperCase()
+                              <MaskIcon src={categoryIconUrl(category?.name ?? '', catMap.get(category?.parent_id ?? '')?.name, category?.icon)} size={20} />
                             )}
                           </span>
                           <span className="min-w-0 flex-1">

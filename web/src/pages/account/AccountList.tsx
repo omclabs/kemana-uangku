@@ -5,7 +5,7 @@ import PageContainer from '../../components/PageContainer';
 import PageHeader from '../../components/PageHeader';
 import { LinkButton } from '../../components/Button';
 import { ApiError, apiFetch, getUser } from '../../lib/api';
-import { categoryVisual, initial } from '../../lib/categories';
+import AccountBadge from '../../components/AccountBadge';
 import { trimCompactDecimals } from '../../lib/format';
 import AccountTypeIcon from '../../components/AccountTypeIcon';
 import { ACCOUNT_TYPE_LABEL } from '../../lib/accountGroups';
@@ -133,7 +133,6 @@ export default function AccountList() {
                     const renderedChildren = visibleOnly ? visibleChildrenOf(account.id) : children;
                     const hasKids = children.length > 0;
                     const totalBal = account.balance + children.reduce((sum, c) => sum + c.computed_balance, 0);
-                    const visual = categoryVisual(account.name);
                     const isNeg = totalBal < 0;
                     const hidden = account.visible !== 1;
                     const shownBalance = hasKids ? totalBal : account.computed_balance;
@@ -148,12 +147,7 @@ export default function AccountList() {
                           to={`/account/${account.id}/transaction`}
                           className="flex items-center gap-3 p-4 transition-colors hover:bg-surface-2"
                         >
-                          <span
-                            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-sm font-extrabold"
-                            style={{ background: visual.soft, color: visual.color }}
-                          >
-                            {initial(account.name)}
-                          </span>
+                          <AccountBadge name={account.name} type={account.type} icon={account.icon} large />
 
                           <span className="min-w-0 flex-1">
                             <span className="flex flex-wrap items-center gap-1.5">

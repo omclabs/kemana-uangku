@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import PageContainer from '../../components/PageContainer';
 import PageHeader from '../../components/PageHeader';
 import { ApiError, apiFetch } from '../../lib/api';
-import { categoryVisual, initial } from '../../lib/categories';
+import CategoryBadge from '../../components/CategoryBadge';
 import { statFmt } from '../../lib/format';
 import { ChevronRightIcon } from '../../components/compactIcons';
 import { LinkButton } from '../../components/Button';
@@ -105,7 +105,6 @@ export default function CategoryList() {
               <div className="grid items-start gap-4 md:grid-cols-2">
                 {tabItems.map((category) => {
                   const children = childrenOf(category.id);
-                  const visual = categoryVisual(category.name);
 
                   return (
                     <section
@@ -117,12 +116,7 @@ export default function CategoryList() {
                         to={`/config/categories/${category.id}/edit`}
                         className="flex items-center gap-3 p-4 transition-colors hover:bg-surface-2"
                       >
-                        <span
-                          className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-sm font-extrabold"
-                          style={{ background: visual.soft, color: visual.color }}
-                        >
-                          {initial(category.name)}
-                        </span>
+                        <CategoryBadge name={category.name} icon={category.icon} large />
                         <span className="min-w-0 flex-1">
                           <span className="flex flex-wrap items-center gap-2">
                             <span className="truncate text-sm font-bold text-ink">{category.name}</span>

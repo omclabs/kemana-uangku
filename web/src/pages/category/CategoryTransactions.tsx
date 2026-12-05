@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { categoryVisual } from '../../lib/categories';
+import CategoryBadge from '../../components/CategoryBadge';
 import { ApiError, apiFetch } from '../../lib/api';
 import { statFmt, trimCompactDecimals, truncateNote } from '../../lib/format';
 import PageContainer from '../../components/PageContainer';
@@ -233,7 +233,6 @@ export default function CategoryTransactions() {
   }, [monthTxs]);
 
   const periodTitle = selectedMonth.toLocaleString('id-ID', { month: 'long', year: 'numeric' });
-  const visual = categoryVisual(category?.name);
   const trendColor = category?.type === 'income' ? 'var(--income)' : 'var(--expense)';
 
   if (loading) {
@@ -271,12 +270,7 @@ export default function CategoryTransactions() {
           <ChevronLeftIcon size={20} />
         </button>
         <div className="flex min-w-0 flex-1 items-center gap-3">
-          <span
-            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-base font-extrabold"
-            style={{ background: visual.soft, color: visual.color }}
-          >
-            {category.name.trim()[0]?.toUpperCase() ?? 'T'}
-          </span>
+          <CategoryBadge name={category.name} icon={category.icon} large />
           <div className="min-w-0">
             <h1 className="truncate text-2xl font-extrabold tracking-tight text-ink">{category.name}</h1>
             <p className="text-sm font-medium text-muted">{category.type === 'income' ? 'Pemasukan' : 'Pengeluaran'}</p>
@@ -350,12 +344,7 @@ export default function CategoryTransactions() {
                           onClick={() => navigate(`/transactions/${transaction.id}/edit`)}
                           className="flex w-full cursor-pointer items-center gap-3 px-4 py-3 text-left transition-colors hover:bg-surface-2"
                         >
-                          <span
-                            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-sm font-extrabold"
-                            style={{ background: visual.soft, color: visual.color }}
-                          >
-                            {category.name.trim()[0]?.toUpperCase() ?? 'T'}
-                          </span>
+                          <CategoryBadge name={category.name} icon={category.icon} large />
                           <span className="min-w-0 flex-1">
                             <span className="block truncate text-sm font-bold text-ink">{label}</span>
                             <span className="block truncate text-xs font-medium text-muted">{accountName(transaction.account_id)}</span>

@@ -3,12 +3,13 @@ import MaskIcon from './MaskIcon';
 import { accountIconUrl, brandKeyForName, isBrandKey, isGenericKey } from '../lib/accountIcons';
 import type { AccountType } from '../lib/types';
 
-const BOX = 'flex h-7 w-10 shrink-0 items-center justify-center rounded-lg';
 
-// Small square mark for an account. Order: the icon picked on the account,
+// Small mark for an account (`large` is the 40px chip used at the start of list rows). Order: the icon picked on the account,
 // then a brand matched on the name, then the account-type icon. Brand logos are
 // the real SVGs on a white tile so they read in both themes.
-export default function AccountBadge({ name, type, icon, size = 16 }: { name: string; type: AccountType; icon?: string | null; size?: number }) {
+export default function AccountBadge({ name, type, icon, large = false }: { name: string; type: AccountType; icon?: string | null; large?: boolean }) {
+  const BOX = `flex shrink-0 items-center justify-center ${large ? 'h-10 w-14 rounded-xl' : 'h-7 w-10 rounded-lg'}`;
+  const size = large ? 22 : 16;
   if (isGenericKey(icon)) {
     return (
       <span aria-hidden="true" className={`${BOX} bg-surface text-accent`}>

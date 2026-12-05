@@ -4,7 +4,7 @@ import StyledSelect from '../../components/StyledSelect';
 import PageHeader from '../../components/PageHeader';
 import ToggleSwitch from '../../components/ToggleSwitch';
 import { ApiError, apiFetch } from '../../lib/api';
-import { categoryVisual, initial } from '../../lib/categories';
+import { categoryVisual } from '../../lib/categories';
 import { CATEGORY_TYPES, type Category, type CategoryInput, type CategoryType } from '../../lib/types';
 import PageContainer from '../../components/PageContainer';
 import Button from '../../components/Button';
@@ -250,19 +250,13 @@ export default function CategoryForm() {
             <h2 className="mb-3 text-base font-extrabold text-ink">Sub-kategori</h2>
             <ul className="overflow-hidden rounded-[var(--radius-card)] border border-line bg-surface shadow-[var(--shadow-card)]">
               {children.map((child) => {
-                const visual = categoryVisual(child.name);
                 return (
                   <li key={child.id} className="border-b border-line last:border-b-0">
                     <Link
                       to={`/config/categories/${child.id}/edit`}
                       className="flex min-h-14 items-center gap-3 px-4 py-2.5 transition-colors hover:bg-surface-2"
                     >
-                      <span
-                        className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-sm font-extrabold"
-                        style={{ background: visual.soft, color: visual.color }}
-                      >
-                        {initial(child.name)}
-                      </span>
+                      <CategoryBadge name={child.name} parentName={categories.find((c) => c.id === id)?.name} icon={child.icon} large />
                       <span className="min-w-0 flex-1">
                         <span className="block truncate text-sm font-bold text-ink">{child.name}</span>
                         {child.is_active === 0 && <span className="block text-xs font-medium text-muted">Nonaktif</span>}
