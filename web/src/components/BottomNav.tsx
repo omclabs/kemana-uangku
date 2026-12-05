@@ -14,6 +14,7 @@ export default function BottomNav() {
         <NavLink
           key={item.to}
           to={item.to}
+          end={item.end}
           className={({ isActive }) =>
             `flex min-h-14 flex-1 flex-col items-center justify-center gap-0.5 px-1 pb-2 pt-1.5 text-[11px] transition-colors ${
               isActive ? 'font-bold text-accent' : 'font-semibold text-muted'
@@ -42,7 +43,7 @@ export default function BottomNav() {
                   {item.icon}
                 </svg>
               </span>
-              <span>{item.label}</span>
+              <span>{item.mobileLabel ?? item.label}</span>
             </>
           )}
         </NavLink>

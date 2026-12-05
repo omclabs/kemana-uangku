@@ -1,11 +1,11 @@
 import { NavLink, useNavigate } from 'react-router-dom';
 import { getUser, logout } from '../lib/api';
-import { navItemsForRole } from '../lib/nav';
+import { groupedNavForRole } from '../lib/nav';
 import { LogoutIcon } from './compactIcons';
 
 export default function Sidebar() {
   const user = getUser();
-  const items = navItemsForRole(user?.role, { desktopOnly: true });
+  const groups = groupedNavForRole(user?.role);
   const navigate = useNavigate();
 
   return (
@@ -18,35 +18,45 @@ export default function Sidebar() {
         </div>
       </div>
 
-      <nav aria-label="Main" className="flex flex-1 flex-col gap-1 px-3">
-        {items.map((item) => (
-          <NavLink
-            key={item.to}
-            to={item.to}
-            title={item.label}
-            className={({ isActive }) =>
-              `flex min-h-11 items-center justify-center gap-3 rounded-[14px] px-3 py-2.5 text-sm font-semibold transition-colors lg:justify-start ${
-                isActive
-                  ? 'bg-accent/10 text-accent'
-                  : 'text-muted hover:bg-surface-2 hover:text-ink'
-              }`
-            }
-          >
-            <svg
-              xmlns="http://www.w3.org/2000/svg"
-              className="h-5 w-5 shrink-0"
-              fill="none"
-              viewBox="0 0 24 24"
-              stroke="currentColor"
-              strokeWidth={2}
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              aria-hidden="true"
-            >
-              {item.icon}
-            </svg>
-            <span className="hidden lg:inline">{item.label}</span>
-          </NavLink>
+      <nav aria-label="Main" className="flex flex-1 flex-col gap-5 px-3 pt-2">
+        {groups.map((g, gi) => (
+          <div key={g.group} className={gi > 0 ? 'border-t border-line pt-4 lg:border-t-0 lg:pt-0' : ''}>
+            <div className="mb-1.5 hidden px-3 text-[11px] font-bold uppercase tracking-[0.14em] text-muted lg:block">
+              {g.label}
+            </div>
+            <div className="flex flex-col gap-1">
+              {g.items.map((item) => (
+                <NavLink
+                  key={item.to}
+                  to={item.to}
+                  end={item.end}
+                  title={item.label}
+                  className={({ isActive }) =>
+                    `flex min-h-11 items-center justify-center gap-3 rounded-[14px] px-3 py-2.5 text-sm font-semibold transition-colors lg:justify-start ${
+                      isActive
+                        ? 'bg-brand text-white'
+                        : 'text-muted hover:bg-surface-2 hover:text-ink'
+                    }`
+                  }
+                >
+                  <svg
+                    xmlns="http://www.w3.org/2000/svg"
+                    className="h-5 w-5 shrink-0"
+                    fill="none"
+                    viewBox="0 0 24 24"
+                    stroke="currentColor"
+                    strokeWidth={1.9}
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    aria-hidden="true"
+                  >
+                    {item.icon}
+                  </svg>
+                  <span className="hidden lg:inline">{item.label}</span>
+                </NavLink>
+              ))}
+            </div>
+          </div>
         ))}
       </nav>
 
