@@ -106,6 +106,8 @@ export default function TransactionForm() {
   const [deleting,   setDeleting]   = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [error,      setError]      = useState<string | null>(null);
+  // Status line: where the last entry was saved in continue mode, or why the type changed.
+  const [notice,     setNotice]     = useState<string | null>(null);
 
   const [activeLookup,     setActiveLookup]     = useState<LookupTarget | null>(null);
   const [activeCalculator, setActiveCalculator] = useState<CalculatorTarget | null>(null);
@@ -220,6 +222,7 @@ export default function TransactionForm() {
       setType('expense');
       setTransferTo('');
       setFee(null);
+      setNotice('Kartu kredit tidak bisa jadi sumber transfer, jadi jenisnya diubah ke pengeluaran.');
       window.setTimeout(() => setActiveLookup('category'), 0);
       return;
     }
@@ -286,6 +289,7 @@ export default function TransactionForm() {
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
     setError(null);
+    setNotice(null);
     if (!isEdit) {
       if (!accountId) { setError(type === 'transfer' ? 'Pilih akun asal' : 'Pilih akun'); return; }
       if (type === 'transfer') {
@@ -344,6 +348,7 @@ export default function TransactionForm() {
         if (presetAccountId) {
           nextSearchParams.set('account_id', accountId || presetAccountId);
         }
+        setNotice(`Tersimpan di ${accountName(accountId || presetAccountId || '')}: Rp ${Math.abs(amount).toLocaleString('id-ID')}`);
         resetForContinue();
         navigate(`/transactions/new?${nextSearchParams.toString()}`, { replace: true });
         return;
@@ -381,6 +386,11 @@ export default function TransactionForm() {
         <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
 
           {/* ── Error ────────────────────────────────────────────── */}
+          {notice && !error && (
+            <div role="status" className="rounded-xl bg-income-soft px-3.5 py-2.5 text-sm font-medium text-income">
+              {notice}
+            </div>
+          )}
           {error && (
             <div role="alert" className="rounded-xl bg-expense-soft px-3.5 py-2.5 text-sm font-medium text-expense">
               {error}
