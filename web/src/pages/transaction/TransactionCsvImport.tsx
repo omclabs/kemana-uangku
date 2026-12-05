@@ -13,12 +13,15 @@ import type { Account, Category, CsvImportCommitInput, CsvImportDraft, CsvImport
 import Button from '../../components/Button';
 
 function CalendarIcon() {
-  return <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>;
+  return <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>;
 }
 
 function StoreIcon() {
-  return <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M3 9l1-5h16l1 5M4 9v11h16V9M4 9a2 2 0 0 0 4 0 2 2 0 0 0 4 0 2 2 0 0 0 4 0 2 2 0 0 0 4 0"/></svg>;
+  return <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3 9l1-5h16l1 5M4 9v11h16V9M4 9a2 2 0 0 0 4 0 2 2 0 0 0 4 0 2 2 0 0 0 4 0 2 2 0 0 0 4 0"/></svg>;
 }
+
+const bareInput = 'w-full border-0 bg-transparent p-0 text-sm font-semibold text-ink outline-none placeholder:text-muted';
+const lookupButton = 'flex w-full cursor-pointer items-center justify-between border-0 bg-transparent p-0 text-left text-sm font-semibold';
 
 function rowIsValid(row: CsvImportDraftItem): boolean {
   if (!row.included) return true;
@@ -55,7 +58,7 @@ export default function TransactionCsvImport() {
       })
       .catch((err) => {
         if (!cancelled) {
-          setError(err instanceof ApiError ? err.message : 'Failed to load import form');
+          setError(err instanceof ApiError ? err.message : 'Gagal memuat formulir impor');
         }
       })
       .finally(() => {
@@ -93,15 +96,15 @@ export default function TransactionCsvImport() {
     setError(null);
 
     if (!accountId) {
-      setError('Select an account first.');
+      setError('Pilih akun dulu.');
       return;
     }
     if (!defaultCategoryId) {
-      setError('Select a category first.');
+      setError('Pilih kategori dulu.');
       return;
     }
     if (!csvFile) {
-      setError('Choose one CSV file.');
+      setError('Pilih satu file CSV.');
       return;
     }
 
@@ -125,7 +128,7 @@ export default function TransactionCsvImport() {
         })),
       });
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : 'Failed to parse CSV');
+      setError(err instanceof ApiError ? err.message : 'Gagal membaca CSV');
     } finally {
       setUploading(false);
     }
@@ -136,11 +139,11 @@ export default function TransactionCsvImport() {
     setError(null);
 
     if (includedCount === 0) {
-      setError('Include at least one row before submit.');
+      setError('Sertakan minimal satu baris sebelum mengimpor.');
       return;
     }
     if (hasInvalidIncludedRow) {
-      setError('Fix invalid included rows before submit.');
+      setError('Perbaiki baris yang belum valid sebelum mengimpor.');
       return;
     }
 
@@ -159,137 +162,131 @@ export default function TransactionCsvImport() {
       });
       navigate('/transactions');
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : 'Failed to import transactions');
+      setError(err instanceof ApiError ? err.message : 'Gagal mengimpor transaksi');
     } finally {
       setSaving(false);
     }
   }
 
   if (loading) {
-    return <p className="p-4 text-center text-muted">Loading...</p>;
+    return <p className="p-10 text-center text-muted">Memuat…</p>;
   }
 
   return (
-    <PageContainer>
+    <PageContainer wide>
       <PageHeader
-        title="Import Transactions (CSV)"
+        title="Impor CSV"
         backTo="/transactions"
         info="Unggah satu file CSV, periksa barisnya, lalu simpan sebagai pengeluaran."
       />
 
-      <form onSubmit={handleParse} className="space-y-3">
-        <FieldRow icon={<CalendarIcon />} label="Date">
-          <input
-            type="datetime-local"
-            value={datetimeInput}
-            onChange={(event) => setDatetimeInput(event.target.value)}
-            required
-            style={{
-              width: '100%', background: 'none', border: 'none', padding: 0,
-              fontSize: 14, fontWeight: 600, color: 'var(--ink)', fontFamily: 'inherit',
-              outline: 'none',
-            }}
-          />
-        </FieldRow>
+      <div className="mx-auto w-full max-w-xl space-y-5">
+        <form
+          onSubmit={handleParse}
+          className="space-y-4 rounded-[var(--radius-card)] border border-line bg-surface p-5 shadow-[var(--shadow-card)] sm:p-6"
+        >
+          <FieldRow icon={<CalendarIcon />} label="Tanggal">
+            <input
+              type="datetime-local"
+              value={datetimeInput}
+              onChange={(event) => setDatetimeInput(event.target.value)}
+              required
+              className={bareInput}
+            />
+          </FieldRow>
 
-        <FieldRow icon={<WalletIcon />} label="Account">
-          <button type="button" onClick={() => setActiveLookup('account')} style={{
-            width: '100%', background: 'none', border: 'none', padding: 0,
-            display: 'flex', alignItems: 'center', justifyContent: 'space-between',
-            cursor: 'pointer', fontFamily: 'inherit', fontSize: 14, fontWeight: 600,
-          }}>
-            <span style={{ color: accountId ? 'var(--ink)' : 'var(--muted)' }}>
-              {accountId ? sortedAccounts.find(a => a.id === accountId)?.name : 'Select account'}
-            </span>
-          </button>
-        </FieldRow>
+          <FieldRow icon={<WalletIcon />} label="Akun">
+            <button type="button" onClick={() => setActiveLookup('account')} className={lookupButton}>
+              <span className={accountId ? 'text-ink' : 'text-muted'}>
+                {accountId ? sortedAccounts.find((a) => a.id === accountId)?.name : 'Pilih akun'}
+              </span>
+            </button>
+          </FieldRow>
 
-        <FieldRow icon={<TagIcon />} label="Category">
-          <button type="button" onClick={() => setActiveLookup('defaultCategory')} style={{
-            width: '100%', background: 'none', border: 'none', padding: 0,
-            display: 'flex', alignItems: 'center', justifyContent: 'space-between',
-            cursor: 'pointer', fontFamily: 'inherit', fontSize: 14, fontWeight: 600,
-          }}>
-            <span style={{ color: defaultCategoryId ? 'var(--ink)' : 'var(--muted)' }}>
-              {defaultCategoryId ? expenseCategories.find(c => c.id === defaultCategoryId)?.name : 'Select category'}
-            </span>
-          </button>
-        </FieldRow>
+          <FieldRow icon={<TagIcon />} label="Kategori">
+            <button type="button" onClick={() => setActiveLookup('defaultCategory')} className={lookupButton}>
+              <span className={defaultCategoryId ? 'text-ink' : 'text-muted'}>
+                {defaultCategoryId ? expenseCategories.find((c) => c.id === defaultCategoryId)?.name : 'Pilih kategori'}
+              </span>
+            </button>
+          </FieldRow>
 
-        <FieldRow icon={<StoreIcon />} label="Merchant">
-          <input
-            value={defaultMerchant}
-            onChange={(event) => setDefaultMerchant(event.target.value)}
-            placeholder="Optional, applies to every row"
-            maxLength={200}
-            style={{
-              width: '100%', background: 'none', border: 'none', padding: 0,
-              fontSize: 14, fontWeight: 600, color: 'var(--ink)', fontFamily: 'inherit',
-              outline: 'none',
-            }}
-          />
-        </FieldRow>
+          <FieldRow icon={<StoreIcon />} label="Merchant">
+            <input
+              value={defaultMerchant}
+              onChange={(event) => setDefaultMerchant(event.target.value)}
+              placeholder="Opsional, berlaku untuk semua baris"
+              maxLength={200}
+              className={bareInput}
+            />
+          </FieldRow>
 
-        <div>
-          <label className="mb-1 block text-sm font-medium text-muted" htmlFor="csv">
-            CSV file
-          </label>
-          <input
-            id="csv"
-            type="file"
-            accept=".csv,text/csv"
-            onChange={(event: ChangeEvent<HTMLInputElement>) => setCsvFile(event.target.files?.[0] ?? null)}
-            className="block w-full rounded-2xl border border-line bg-surface-2 px-3 py-2 text-sm text-ink file:mr-3 file:rounded-xl file:border-0 file:bg-accent file:px-3 file:py-2 file:text-sm file:font-semibold file:text-white"
-          />
-        </div>
+          <div>
+            <label className="mb-1.5 block text-sm font-bold text-ink" htmlFor="csv">
+              File CSV
+            </label>
+            <input
+              id="csv"
+              type="file"
+              accept=".csv,text/csv"
+              onChange={(event: ChangeEvent<HTMLInputElement>) => setCsvFile(event.target.files?.[0] ?? null)}
+              className="block min-h-12 w-full rounded-xl border border-line bg-surface-2 px-3 py-2 text-sm text-ink file:mr-3 file:min-h-8 file:cursor-pointer file:rounded-lg file:border-0 file:bg-brand file:px-3 file:py-1.5 file:text-sm file:font-bold file:text-white"
+            />
+          </div>
 
-        <div>
-          <p className="text-sm font-medium text-ink">CSV format</p>
-          <pre className="mt-2 overflow-x-auto rounded-2xl border border-line bg-surface-2 p-3 text-xs text-ink">{`amount,description
-45000,Lunch at warteg`}</pre>
-          <p className="mt-1 text-xs text-muted">
-            Required columns: `amount`, `description`. The account and date above apply to every row.
-          </p>
-        </div>
+          <div>
+            <p className="text-sm font-bold text-ink">Format CSV</p>
+            <pre className="mt-2 overflow-x-auto rounded-xl border border-line bg-surface-2 p-3 text-xs text-ink">{`amount,description
+45000,Makan siang di warteg`}</pre>
+            <p className="mt-1.5 text-xs font-medium text-muted">
+              Kolom wajib: <code>amount</code>, <code>description</code>. Akun dan tanggal di atas berlaku untuk semua baris.
+            </p>
+          </div>
 
-        <Button type="submit" disabled={uploading} className="self-start">
-          {uploading ? 'Memproses CSV…' : 'Pratinjau CSV'}
-        </Button>
-      </form>
+          {error && !draft && (
+            <div role="alert" className="rounded-xl bg-expense-soft px-3.5 py-2.5 text-sm font-medium text-expense">{error}</div>
+          )}
 
-      {error && <p className="mt-4 text-sm text-expense">{error}</p>}
+          <div className="flex flex-col gap-3 pt-1 sm:flex-row-reverse">
+            <Button type="submit" block disabled={uploading}>
+              {uploading ? 'Memproses CSV…' : 'Pratinjau CSV'}
+            </Button>
+            <Button variant="secondary" block onClick={() => navigate('/transactions')}>
+              Batal
+            </Button>
+          </div>
+        </form>
+      </div>
 
       {draft && (
-        <section className="mt-5 space-y-4">
-          <div className="rounded-[20px] border border-line bg-surface overflow-hidden">
-            <div className="grid grid-cols-2 divide-x divide-line">
-              <div className="p-3">
-                <p className="text-[10.5px] font-semibold text-muted">Included</p>
-                <p className="mt-1 text-sm font-extrabold text-ink">{includedCount} rows</p>
-              </div>
-              <div className="p-3">
-                <p className="text-[10.5px] font-semibold text-muted">Total</p>
-                <p className="mt-1 text-sm font-extrabold text-expense">Rp {statFmt(includedTotal)}</p>
-              </div>
+        <section className="mx-auto mt-6 w-full max-w-3xl space-y-4">
+          <div className="grid grid-cols-3 divide-x divide-line overflow-hidden rounded-[var(--radius-card)] border border-line bg-surface shadow-[var(--shadow-card)]">
+            <div className="p-4">
+              <p className="text-xs font-medium text-muted">Disertakan</p>
+              <p className="mt-1 text-base font-extrabold tabular-nums text-ink">{includedCount} baris</p>
             </div>
-            <div className="border-t border-line p-3">
-              <p className="text-[10.5px] font-semibold text-muted">Status</p>
-              <p className={`mt-1 text-sm font-extrabold ${hasInvalidIncludedRow ? 'text-expense' : 'text-income'}`}>
-                {hasInvalidIncludedRow ? 'Needs attention' : 'Ready to review'}
+            <div className="p-4">
+              <p className="text-xs font-medium text-muted">Total</p>
+              <p className="mt-1 text-base font-extrabold tabular-nums text-expense">Rp {statFmt(includedTotal)}</p>
+            </div>
+            <div className="p-4">
+              <p className="text-xs font-medium text-muted">Status</p>
+              <p className={`mt-1 text-base font-extrabold ${hasInvalidIncludedRow ? 'text-expense' : 'text-income'}`}>
+                {hasInvalidIncludedRow ? 'Perlu dicek' : 'Siap'}
               </p>
             </div>
           </div>
 
           {draft.already_imported && (
-            <div className="rounded-[20px] border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800">
-              This file has already been imported. Submitting again will be rejected.
+            <div role="alert" className="rounded-xl bg-warn-soft px-4 py-3 text-sm font-medium text-warn">
+              File ini sudah pernah diimpor. Mengirim ulang akan ditolak.
             </div>
           )}
 
           {draft.warnings.length > 0 && (
-            <div className="rounded-[20px] border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800">
-              <p className="font-semibold">Warnings</p>
-              <ul className="mt-2 list-disc pl-5">
+            <div className="rounded-xl bg-warn-soft px-4 py-3 text-sm text-warn">
+              <p className="font-bold">Peringatan</p>
+              <ul className="mt-2 list-disc pl-5 font-medium">
                 {draft.warnings.map((warning, index) => (
                   <li key={`${warning.code}-${index}`}>{warning.message}</li>
                 ))}
@@ -298,17 +295,17 @@ export default function TransactionCsvImport() {
           )}
 
           <div>
-            <h2 className="text-base font-semibold text-ink">Review Table</h2>
-            <p className="text-sm text-muted">Edit rows or exclude anything that should not be committed.</p>
+            <h2 className="text-base font-extrabold text-ink">Periksa baris</h2>
+            <p className="text-sm text-muted">Ubah nominal atau keluarkan baris yang tidak ingin diimpor.</p>
           </div>
 
-          <div className="overflow-x-auto rounded-[24px] border border-line bg-surface shadow-[0_8px_26px_-18px_rgba(43,39,51,.35)]">
+          <div className="overflow-x-auto rounded-[var(--radius-card)] border border-line bg-surface shadow-[var(--shadow-card)]">
             <table className="w-full border-collapse">
-              <thead className="bg-surface-2 text-left text-xs font-semibold uppercase tracking-[0.16em] text-muted">
+              <thead className="bg-surface-2 text-left text-xs font-bold text-muted">
                 <tr>
-                  <th className="px-3 py-3">Include</th>
-                  <th className="px-3 py-3">Description</th>
-                  <th className="px-3 py-3">Amount</th>
+                  <th className="px-3 py-3">Sertakan</th>
+                  <th className="px-3 py-3">Deskripsi</th>
+                  <th className="px-3 py-3 text-right">Nominal</th>
                 </tr>
               </thead>
               <tbody>
@@ -317,32 +314,34 @@ export default function TransactionCsvImport() {
                     <td className="px-3 py-3">
                       <input
                         type="checkbox"
+                        aria-label={`Sertakan ${row.description}`}
                         checked={row.included}
                         onChange={(event) => updateRow(row.id, { included: event.target.checked })}
-                        className="mt-2 h-4 w-4"
+                        className="mt-2 h-5 w-5 accent-[var(--brand)]"
                       />
                     </td>
-                    <td className="px-3 py-3 max-w-[220px]">
-                      <p className={`truncate text-sm ${row.included && !row.description.trim() ? 'text-expense' : 'text-ink'}`}>
+                    <td className="max-w-[220px] px-3 py-3">
+                      <p className={`truncate pt-2 text-sm font-semibold ${row.included && !row.description.trim() ? 'text-expense' : 'text-ink'}`}>
                         {row.description}
                       </p>
                       {row.warnings.length > 0 && (
-                        <div className="mt-2 space-y-1">
+                        <div className="mt-1.5 space-y-1">
                           {row.warnings.map((warning, index) => (
-                            <p key={`${warning.code}-${index}`} className="text-xs text-amber-700">
+                            <p key={`${warning.code}-${index}`} className="text-xs font-medium text-warn">
                               {warning.message}
                             </p>
                           ))}
                         </div>
                       )}
                     </td>
-                    <td className="px-3 py-3">
+                    <td className="px-3 py-3 text-right">
                       <input
                         type="number"
                         step="1"
+                        aria-label={`Nominal ${row.description}`}
                         value={row.amount}
                         onChange={(event) => updateRow(row.id, { amount: Number(event.target.value) })}
-                        className={`w-32 rounded-xl border px-3 py-2 text-right text-sm text-ink ${row.included && row.amount === 0 ? 'border-expense bg-expense-soft/20' : 'border-line bg-surface-2'}`}
+                        className={`min-h-11 w-32 rounded-xl border px-3 text-right text-sm tabular-nums text-ink focus:border-accent ${row.included && row.amount === 0 ? 'border-expense bg-expense-soft' : 'border-line bg-surface-2'}`}
                       />
                     </td>
                   </tr>
@@ -351,11 +350,15 @@ export default function TransactionCsvImport() {
             </table>
           </div>
 
-          <div className="flex flex-wrap items-center justify-between gap-3">
+          {error && (
+            <div role="alert" className="rounded-xl bg-expense-soft px-3.5 py-2.5 text-sm font-medium text-expense">{error}</div>
+          )}
+
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <p className={`text-sm ${hasInvalidIncludedRow ? 'text-expense' : 'text-muted'}`}>
               {hasInvalidIncludedRow
-                ? 'Submit is blocked until every included row has description and amount.'
-                : 'All included rows are valid.'}
+                ? 'Impor diblokir sampai setiap baris yang disertakan punya deskripsi dan nominal.'
+                : 'Semua baris yang disertakan sudah valid.'}
             </p>
             <Button disabled={saving || includedCount === 0 || hasInvalidIncludedRow} onClick={handleCommit}>
               {saving ? 'Mengimpor…' : 'Impor transaksi'}
@@ -370,7 +373,7 @@ export default function TransactionCsvImport() {
           value={accountId}
           onSelect={(id) => { setAccountId(id); setActiveLookup(null); }}
           onClose={() => setActiveLookup(null)}
-          title="Account"
+          title="Akun"
           allowParentSelection
         />
       )}
@@ -381,7 +384,7 @@ export default function TransactionCsvImport() {
           value={defaultCategoryId}
           onSelect={(id) => { setDefaultCategoryId(id); setActiveLookup(null); }}
           onClose={() => setActiveLookup(null)}
-          title="Category"
+          title="Kategori"
           allowParentSelection={false}
         />
       )}
