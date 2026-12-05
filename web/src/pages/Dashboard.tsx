@@ -7,6 +7,7 @@ import { ChevronLeftIcon, ChevronRightIcon, EyeIcon } from '../components/compac
 import { maskAmount, trimCompactDecimals } from '../lib/format';
 import { useTheme } from '../lib/theme';
 import { useAmountVisibility } from '../lib/amountVisibility';
+import { buildHeadline, monthKeyOf, pctChange, previousMonthKey, summarizeMonth } from '../lib/monthSummary';
 import type { Account, BudgetMonth, Category, MonthlyBalance, TrackedItem, Transaction } from '../lib/types';
 
 const idr = new Intl.NumberFormat('id-ID', {
@@ -65,6 +66,7 @@ export default function Dashboard() {
   const [selectedMonthKey, setSelectedMonthKey] = useState('');
   const [categoryTab, setCategoryTab] = useState<'income' | 'expense'>('expense');
   const [alertCount, setAlertCount] = useState(0);
+  const [lastBudget, setLastBudget] = useState<BudgetMonth | null>(null);
 
   const user = getUser();
 
@@ -135,6 +137,25 @@ export default function Dashboard() {
       cancelled = true;
     };
   }, [effectiveMonthKey]);
+
+  const lastMonthKey = previousMonthKey(monthKeyOf(now));
+
+  useEffect(() => {
+    if (user?.role === 'reimbursement') return;
+
+    let cancelled = false;
+    apiFetch<BudgetMonth>(`/budgets?month=${lastMonthKey}`)
+      .then((payload) => {
+        if (!cancelled) setLastBudget(payload);
+      })
+      .catch(() => {
+        if (!cancelled) setLastBudget(null);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [lastMonthKey, user?.role]);
 
   const flaggedAccountIds = useMemo(
     () => new Set(accounts.filter((a) => a.count_transfer_as_expense === 1).map((a) => a.id)),
@@ -263,6 +284,44 @@ export default function Dashboard() {
   }, 0);
   const netWorth = totalAssets - totalLiabilities;
   const monthNet = income - expense;
+
+  const balanceFor = (key: string) => {
+    const row = monthlyBalances.find((b) => b.month_key === key);
+    return row ? { income: row.income, expense: row.expense } : null;
+  };
+  const lastSummary = summarizeMonth(transactions, flaggedAccountIds, lastMonthKey, balanceFor(lastMonthKey));
+  const priorKey = previousMonthKey(lastMonthKey);
+  const priorSummary = summarizeMonth(transactions, flaggedAccountIds, priorKey, balanceFor(priorKey));
+  const lastExpenseDelta = priorSummary.txCount > 0 ? pctChange(lastSummary.expense, priorSummary.expense) : null;
+  const lastIncomeDelta = priorSummary.txCount > 0 ? pctChange(lastSummary.income, priorSummary.income) : null;
+  const lastBudgetTotal = lastBudget?.total_budget ?? 0;
+  const lastBudgetUsedPct = lastBudgetTotal > 0 ? (lastSummary.expense / lastBudgetTotal) * 100 : null;
+  const lastSavingsRate = lastSummary.income > 0 ? (lastSummary.net / lastSummary.income) * 100 : null;
+  const lastHeadline = buildHeadline(lastSummary, lastExpenseDelta, lastBudgetUsedPct, (n) => idr.format(n));
+  const headlineBadge = {
+    good: 'bg-income-soft text-income',
+    bad: 'bg-expense-soft text-expense',
+    warn: 'bg-warn-soft text-warn',
+    neutral: 'bg-surface-2 text-muted',
+  }[lastHeadline.tone];
+  const headlineIcon = {
+    good: 'M3 17l6-6 4 4 8-8M15 7h6v6',
+    bad: 'M3 7l6 6 4-4 8 8M15 17h6v-6',
+    warn: 'M12 9v4M12 17h.01M10.3 3.9L1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z',
+    neutral: 'M5 12l5 5L20 7',
+  }[lastHeadline.tone];
+  const deltaText = (pct: number | null, upIsBad: boolean) => {
+    if (pct === null) return null;
+    const rounded = Math.round(Math.abs(pct));
+    if (rounded === 0) return { text: 'sama seperti bulan sebelumnya', cls: 'text-muted' };
+    const up = pct > 0;
+    return {
+      text: `${up ? 'naik' : 'turun'} ${rounded}% dari bulan sebelumnya`,
+      cls: up === upIsBad ? 'text-expense' : 'text-income',
+    };
+  };
+  const lastExpenseDeltaText = deltaText(lastExpenseDelta, true);
+  const lastIncomeDeltaText = deltaText(lastIncomeDelta, false);
   const todayLabel = now.toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'long' });
   const cardClass = 'rounded-[var(--radius-card)] border border-line bg-surface p-5 shadow-[var(--shadow-card)]';
   const iconBtnClass =
@@ -381,6 +440,104 @@ export default function Dashboard() {
               </div>
             ))}
           </section>
+
+          {user?.role !== 'reimbursement' && (
+            <section aria-label="Ringkasan bulan lalu" className={`${cardClass} lg:col-span-12`}>
+              <p className="text-xs font-bold uppercase tracking-wide text-muted">
+                Ringkasan {monthLabel(Number(lastMonthKey.slice(0, 4)), Number(lastMonthKey.slice(5)))}
+              </p>
+              <div className="mt-2 flex items-start gap-3">
+                <span className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl ${headlineBadge}`}>
+                  <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                    <path d={headlineIcon} />
+                  </svg>
+                </span>
+                <h2 className="text-xl font-extrabold leading-tight tracking-tight text-ink sm:text-2xl">{lastHeadline.text}</h2>
+              </div>
+
+              {lastSummary.txCount === 0 ? (
+                <p className="mt-3 text-sm text-muted">Belum ada transaksi bulan lalu. Catat transaksi untuk melihat ringkasannya.</p>
+              ) : (
+                <>
+                  <div className="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-3">
+                    {[
+                      { label: 'Pemasukan', value: lastSummary.income, color: 'text-income', delta: lastIncomeDeltaText, note: null as string | null },
+                      { label: 'Pengeluaran', value: lastSummary.expense, color: 'text-expense', delta: lastExpenseDeltaText, note: null as string | null },
+                      { label: 'Selisih', value: lastSummary.net, color: lastSummary.net >= 0 ? 'text-income' : 'text-expense', delta: null, note: lastSavingsRate !== null ? `${Math.round(lastSavingsRate)}% dari pemasukan` : null },
+                    ].map((t) => (
+                      <div key={t.label} className="rounded-xl bg-surface-2 px-4 py-3">
+                        <p className="text-xs font-medium text-muted">{t.label}</p>
+                        <p className={`mt-0.5 text-lg font-extrabold tabular-nums ${t.color}`}>{maskAmount(idr.format(t.value), visible)}</p>
+                        {t.delta && <p className={`text-xs font-semibold ${t.delta.cls}`}>{t.delta.text}</p>}
+                        {t.note && <p className="text-xs font-medium text-muted">{t.note}</p>}
+                      </div>
+                    ))}
+                  </div>
+
+                  {lastBudgetUsedPct !== null && (
+                    <div className="mt-4">
+                      <div className="flex items-center justify-between text-xs font-semibold text-muted">
+                        <span>Anggaran terpakai</span>
+                        <span className={`tabular-nums ${lastBudgetUsedPct > 100 ? 'text-expense' : 'text-ink'}`}>{Math.round(lastBudgetUsedPct)}%</span>
+                      </div>
+                      <div
+                        role="progressbar"
+                        aria-label="Anggaran terpakai"
+                        aria-valuemin={0}
+                        aria-valuemax={100}
+                        aria-valuenow={Math.min(Math.round(lastBudgetUsedPct), 100)}
+                        className="mt-1.5 h-2.5 overflow-hidden rounded-full bg-surface-2"
+                      >
+                        <div
+                          className={`h-full rounded-full ${lastBudgetUsedPct > 100 ? 'bg-expense' : 'bg-accent'}`}
+                          style={{ width: `${Math.min(lastBudgetUsedPct, 100)}%` }}
+                        />
+                      </div>
+                    </div>
+                  )}
+
+                  <div className="mt-5 grid grid-cols-1 gap-5 md:grid-cols-5">
+                    {lastSummary.topCategories.length > 0 && (
+                      <div className="md:col-span-3">
+                        <h3 className="text-sm font-extrabold text-ink">Paling banyak habis di</h3>
+                        <ol className="mt-2 flex flex-col gap-3">
+                          {lastSummary.topCategories.map((c, i) => (
+                            <li key={c.id ?? 'uncategorized'}>
+                              <div className="flex items-center justify-between gap-3 text-sm">
+                                <span className="min-w-0 truncate font-semibold text-ink">
+                                  <span className="mr-2 inline-flex h-5 w-5 items-center justify-center rounded-full bg-brand text-xs font-bold text-white">{i + 1}</span>
+                                  {categoryName(c.id)}
+                                </span>
+                                <span className="shrink-0 font-bold tabular-nums text-ink">{maskAmount(idr.format(c.total), visible)}</span>
+                              </div>
+                              <div className="mt-1.5 flex items-center gap-2">
+                                <div className="h-2 flex-1 overflow-hidden rounded-full bg-surface-2">
+                                  <div className="h-full rounded-full bg-accent" style={{ width: `${Math.min(c.pct, 100)}%` }} />
+                                </div>
+                                <span className="w-9 text-right text-xs font-semibold tabular-nums text-muted">{Math.round(c.pct)}%</span>
+                              </div>
+                            </li>
+                          ))}
+                        </ol>
+                      </div>
+                    )}
+                    {lastSummary.biggest && (
+                      <div className="rounded-xl bg-surface-2 p-4 md:col-span-2">
+                        <p className="text-xs font-medium text-muted">Satu transaksi terbesar</p>
+                        <p className="mt-1 text-xl font-extrabold tabular-nums text-expense">{maskAmount(idr.format(lastSummary.biggest.amount), visible)}</p>
+                        <p className="mt-1 truncate text-sm font-semibold text-ink">
+                          {lastSummary.biggest.note || lastSummary.biggest.merchant || categoryName(lastSummary.biggest.category_id)}
+                        </p>
+                        <p className="text-xs font-medium text-muted">
+                          {categoryName(lastSummary.biggest.category_id)} · {new Date(lastSummary.biggest.date * 1000).toLocaleDateString('id-ID', { day: 'numeric', month: 'short' })}
+                        </p>
+                      </div>
+                    )}
+                  </div>
+                </>
+              )}
+            </section>
+          )}
 
           <section aria-label="Tren" className={`${cardClass} lg:col-span-7`}>
             <div className="flex items-center justify-between">
