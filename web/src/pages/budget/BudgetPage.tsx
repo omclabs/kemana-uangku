@@ -182,7 +182,7 @@ export default function BudgetPage() {
             <p className="text-xl font-extrabold tabular-nums text-ink">{idr.format(totalBudget)}</p>
           </div>
           <div>
-            <p className="text-xs font-medium text-muted">Kategori</p>
+            <p className="text-xs font-medium text-muted">Kategori utama</p>
             <p className="text-xl font-extrabold tabular-nums text-ink">{topLevelItems.length}</p>
           </div>
         </div>
