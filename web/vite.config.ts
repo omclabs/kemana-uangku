@@ -14,7 +14,7 @@ export default defineConfig({
         name: 'Kemana Uangku',
         short_name: 'Uangku',
         description: 'Personal finance tracker',
-        theme_color: '#2563EB',
+        theme_color: '#3A7560',
         background_color: '#ffffff',
         display: 'standalone',
         orientation: 'any',
