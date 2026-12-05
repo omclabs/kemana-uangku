@@ -1,47 +1,17 @@
-import { useEffect, useState, type CSSProperties, type FormEvent, type ReactNode } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import StyledSelect from '../../components/StyledSelect';
 import PageContainer from '../../components/PageContainer';
 import PageHeader from '../../components/PageHeader';
+import ToggleSwitch from '../../components/ToggleSwitch';
+import Button from '../../components/Button';
+import Field from '../../components/Field';
+import { inputClass } from '../../components/fieldClass';
 import { ApiError, apiFetch } from '../../lib/api';
 import { categoryVisual, initial } from '../../lib/categories';
 import type { Category, TrackedItem, TrackedItemInput, TrackedItemRefill } from '../../lib/types';
-import Button from '../../components/Button';
 
-const UNIT_SUGGESTIONS = ['kWh', 'bottle', 'kg', 'pack', 'gallon', 'tabung'];
-
-const inputStyle: CSSProperties = {
-  width: '100%',
-  boxSizing: 'border-box',
-  background: 'var(--surface)',
-  border: '1px solid var(--line)',
-  borderRadius: 14,
-  padding: '12px 14px',
-  fontSize: 15,
-  color: 'var(--ink)',
-  fontFamily: 'inherit',
-  outline: 'none',
-};
-
-const labelStyle: CSSProperties = {
-  display: 'block',
-  fontSize: 11,
-  fontWeight: 700,
-  color: 'var(--muted)',
-  letterSpacing: '.05em',
-  textTransform: 'uppercase',
-  marginBottom: 7,
-};
-
-function Field({ label, children, hint }: { label: string; children: ReactNode; hint?: string }) {
-  return (
-    <div>
-      <label style={labelStyle}>{label}</label>
-      {children}
-      {hint && <p style={{ margin: '7px 0 0', fontSize: 11.5, color: 'var(--muted)' }}>{hint}</p>}
-    </div>
-  );
-}
+const UNIT_SUGGESTIONS = ['kWh', 'botol', 'kg', 'pak', 'galon', 'tabung'];
 
 export default function TrackedItemForm() {
   const { id } = useParams<{ id: string }>();
@@ -83,7 +53,7 @@ export default function TrackedItemForm() {
         }
       } catch (err) {
         if (!cancelled) {
-          setError(err instanceof ApiError ? err.message : 'Failed to load tracked item');
+          setError(err instanceof ApiError ? err.message : 'Gagal memuat barang pantau');
         }
       } finally {
         if (!cancelled) setLoading(false);
@@ -121,111 +91,96 @@ export default function TrackedItemForm() {
       }
       navigate('/config/tracked-items');
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : 'Failed to save tracked item');
+      setError(err instanceof ApiError ? err.message : 'Gagal menyimpan barang pantau');
     } finally {
       setSaving(false);
     }
   }
 
   if (loading) {
-    return <p style={{ padding: 32, textAlign: 'center', color: 'var(--muted)' }}>Loading…</p>;
+    return <p className="p-10 text-center text-muted">Memuat…</p>;
   }
 
   const activeCategory = categories.find((category) => category.id === categoryId) ?? null;
-  const previewVisual = categoryVisual(activeCategory?.name || name || unit || 'Tracked');
+  const previewVisual = categoryVisual(activeCategory?.name || name || unit || 'Barang');
   const categoryOptions = categories.map((category) => ({
     value: category.id,
     label: category.name,
-    hint: category.parent_id ? 'Sub-category' : 'Top-level',
+    hint: category.parent_id ? 'Sub-kategori' : 'Kategori utama',
   }));
   const visibleRefills = refills.slice(0, 5);
+  const stepBtn =
+    'flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-xl border border-line bg-surface text-lg font-bold text-ink transition-colors hover:border-accent';
+
   return (
-    <PageContainer>
+    <PageContainer wide>
       <PageHeader
-        title={isEdit ? 'Edit Tracked Item' : 'Add Tracked Item'}
+        title={isEdit ? 'Ubah Barang Pantau' : 'Tambah Barang Pantau'}
         backTo="/config/tracked-items"
         info={isEdit ? 'Ubah pengaturan barang dan aturan perkiraan.' : 'Tambah barang agar kamu diingatkan sebelum habis.'}
       />
 
-      <div
-        style={{
-          display: 'flex',
-          alignItems: 'center',
-          gap: 12,
-          borderRadius: 18,
-          border: '1px solid var(--line)',
-          background: 'var(--surface)',
-          padding: '13px 14px',
-          boxShadow: '0 4px 16px -6px rgba(60,45,110,.12)',
-          marginBottom: 18,
-        }}
-      >
-        <span style={{ width: 42, height: 42, borderRadius: 13, flexShrink: 0, background: previewVisual.soft, color: previewVisual.color, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 16, fontWeight: 800 }}>
-          {initial(name || unit || 'Tracked')}
-        </span>
-        <div style={{ minWidth: 0 }}>
-          <div style={{ fontSize: 14.5, fontWeight: 700, color: 'var(--ink)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-            {name || 'New tracked item'}
-          </div>
-          <div style={{ fontSize: 12, color: 'var(--muted)' }}>
-            {activeCategory?.name ?? 'Choose category'}{unit ? ` · ${unit}` : ''}
+      <div className="mx-auto w-full max-w-xl">
+        <div className="mb-4 flex items-center gap-3 rounded-2xl border border-line bg-surface p-4 shadow-[var(--shadow-card)]">
+          <span
+            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-base font-extrabold"
+            style={{ background: previewVisual.soft, color: previewVisual.color }}
+          >
+            {initial(name || unit || 'Barang')}
+          </span>
+          <div className="min-w-0">
+            <p className="truncate text-sm font-bold text-ink">{name || 'Barang baru'}</p>
+            <p className="truncate text-xs font-medium text-muted">
+              {activeCategory?.name ?? 'Pilih kategori'}{unit ? ` · ${unit}` : ''}
+            </p>
           </div>
         </div>
-      </div>
 
-      <form onSubmit={handleSubmit}>
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-          <Field label="Name">
+        <form
+          onSubmit={handleSubmit}
+          className="space-y-5 rounded-[var(--radius-card)] border border-line bg-surface p-5 shadow-[var(--shadow-card)] sm:p-6"
+        >
+          <Field label="Nama" htmlFor="tracked-item-name">
             <input
               id="tracked-item-name"
+              className={inputClass}
               value={name}
               onChange={(e) => setName(e.target.value)}
+              placeholder="contoh: Gas LPG"
               required
-              style={inputStyle}
-              onFocus={(event) => { event.currentTarget.style.borderColor = 'var(--accent)'; event.currentTarget.style.boxShadow = '0 0 0 3px color-mix(in srgb, var(--accent) 14%, transparent)'; }}
-              onBlur={(event) => { event.currentTarget.style.borderColor = 'var(--line)'; event.currentTarget.style.boxShadow = 'none'; }}
             />
           </Field>
 
-          <Field label="Category">
+          <Field label="Kategori">
             <StyledSelect
               value={categoryId}
               onChange={setCategoryId}
-              placeholder="Select expense category"
+              placeholder="Pilih kategori pengeluaran"
               options={categoryOptions}
             />
           </Field>
 
-          <Field label="Unit">
+          <Field label="Satuan" htmlFor="tracked-item-unit">
             <input
               id="tracked-item-unit"
+              className={inputClass}
               value={unit}
               onChange={(e) => setUnit(e.target.value)}
-              placeholder="kWh, bottle, kg"
+              placeholder="kWh, botol, kg"
               required
-              style={inputStyle}
-              onFocus={(event) => { event.currentTarget.style.borderColor = 'var(--accent)'; event.currentTarget.style.boxShadow = '0 0 0 3px color-mix(in srgb, var(--accent) 14%, transparent)'; }}
-              onBlur={(event) => { event.currentTarget.style.borderColor = 'var(--line)'; event.currentTarget.style.boxShadow = 'none'; }}
             />
-            <div style={{ display: 'flex', gap: 6, marginTop: 8, flexWrap: 'wrap' }}>
+            <div className="mt-2.5 flex flex-wrap gap-2" role="group" aria-label="Saran satuan">
               {UNIT_SUGGESTIONS.map((suggestion) => {
                 const active = unit === suggestion;
                 return (
                   <button
                     key={suggestion}
                     type="button"
+                    aria-pressed={active}
                     onClick={() => setUnit(suggestion)}
-                    style={{
-                      fontSize: 11,
-                      fontWeight: 600,
-                      fontFamily: 'inherit',
-                      cursor: 'pointer',
-                      color: active ? 'var(--accent)' : 'var(--muted)',
-                      background: active ? 'color-mix(in srgb, var(--accent) 12%, transparent)' : 'var(--surface-2)',
-                      border: active ? '1px solid transparent' : '1px solid var(--line)',
-                      padding: '4px 10px',
-                      borderRadius: 999,
-                    }}
+                    className={`min-h-9 cursor-pointer rounded-full border px-3.5 text-sm font-semibold transition-colors ${
+                      active ? 'border-brand bg-brand text-white' : 'border-line bg-surface-2 text-muted hover:text-ink'
+                    }`}
                   >
                     {suggestion}
                   </button>
@@ -234,98 +189,88 @@ export default function TrackedItemForm() {
             </div>
           </Field>
 
-          <Field label="Warning Days" hint="Remind this many days before the estimated run-out date.">
-            <div style={{ display: 'flex', alignItems: 'center', gap: 11, background: 'var(--surface)', border: '1px solid var(--line)', borderRadius: 14, padding: '8px 10px 8px 14px' }}>
+          <Field label="Ingatkan sebelum habis" htmlFor="tracked-item-warning" hint="Jumlah hari sebelum perkiraan tanggal habis untuk mengirim pengingat.">
+            <div className="flex items-center gap-2">
+              <button type="button" onClick={() => stepWarning(-1)} aria-label="Kurangi hari" className={stepBtn}>−</button>
               <input
                 id="tracked-item-warning"
                 type="number"
                 min="1"
+                inputMode="numeric"
+                className={`${inputClass} text-center font-bold tabular-nums`}
                 value={warningDays}
                 onChange={(e) => setWarningDays(e.target.value)}
                 required
-                style={{ flex: 1, minWidth: 0, border: 'none', outline: 'none', background: 'transparent', fontSize: 15, fontWeight: 700, color: 'var(--ink)', fontFamily: 'inherit' }}
               />
-              <button type="button" onClick={() => stepWarning(-1)} aria-label="Decrease" style={{ width: 34, height: 34, borderRadius: 10, border: '1px solid var(--line)', background: 'var(--surface-2)', color: 'var(--ink)', fontSize: 18, fontWeight: 700, display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', fontFamily: 'inherit' }}>−</button>
-              <button type="button" onClick={() => stepWarning(1)} aria-label="Increase" style={{ width: 34, height: 34, borderRadius: 10, border: 'none', background: 'color-mix(in srgb, var(--accent) 14%, transparent)', color: 'var(--accent)', fontSize: 18, fontWeight: 700, display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', fontFamily: 'inherit' }}>+</button>
+              <button type="button" onClick={() => stepWarning(1)} aria-label="Tambah hari" className={stepBtn}>+</button>
+              <span className="shrink-0 text-sm font-medium text-muted">hari</span>
             </div>
           </Field>
 
           {isEdit && (
-            <button
-              type="button"
-              onClick={() => setIsActive((value) => !value)}
-              style={{ display: 'flex', alignItems: 'center', gap: 12, background: 'var(--surface)', border: '1px solid var(--line)', borderRadius: 14, padding: '13px 14px', cursor: 'pointer', textAlign: 'left', fontFamily: 'inherit', width: '100%' }}
-            >
-              <div style={{ flex: 1 }}>
-                <div style={{ fontSize: 14, fontWeight: 700, color: 'var(--ink)' }}>Active</div>
-                <div style={{ fontSize: 11.5, color: 'var(--muted)', marginTop: 1 }}>Include in forecasts and alerts.</div>
+            <div className="flex items-start justify-between gap-4 rounded-xl border border-line bg-surface-2 px-4 py-3">
+              <div className="min-w-0">
+                <p className="text-sm font-bold text-ink">Aktif</p>
+                <p className="mt-1 text-xs font-medium text-muted">Ikut dihitung dalam perkiraan dan peringatan.</p>
               </div>
-              <span style={{ width: 46, height: 27, borderRadius: 999, background: isActive ? 'var(--accent)' : 'var(--line)', display: 'flex', alignItems: 'center', padding: 3, justifyContent: isActive ? 'flex-end' : 'flex-start', flexShrink: 0, transition: 'background .15s' }}>
-                <span style={{ width: 21, height: 21, borderRadius: '50%', background: '#fff', boxShadow: '0 1px 3px rgba(0,0,0,.25)' }} />
-              </span>
-            </button>
+              <ToggleSwitch checked={isActive} onChange={setIsActive} />
+            </div>
           )}
 
-          {error && <p style={{ fontSize: 13, color: 'var(--expense)', margin: 0 }}>{error}</p>}
+          {error && (
+            <div role="alert" className="rounded-xl bg-expense-soft px-3.5 py-2.5 text-sm font-medium text-expense">
+              {error}
+            </div>
+          )}
 
-          <div style={{ paddingTop: 2 }}>
+          <div className="flex flex-col gap-3 pt-1 sm:flex-row-reverse">
             <Button type="submit" block disabled={saving}>
               {saving ? 'Menyimpan…' : isEdit ? 'Simpan perubahan' : 'Tambah barang'}
             </Button>
+            <Button variant="secondary" block onClick={() => navigate('/config/tracked-items')}>
+              Batal
+            </Button>
           </div>
-        </div>
-      </form>
+        </form>
 
-      {isEdit && (
-        <section style={{ marginTop: 24 }}>
-          <div style={{ fontSize: 11, fontWeight: 700, letterSpacing: '.06em', textTransform: 'uppercase', color: 'var(--muted)', marginBottom: 10 }}>
-            Refill History
-          </div>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-            {visibleRefills.map((refill) => (
-              <div
-                key={refill.id}
-                style={{
-                  borderRadius: 16,
-                  border: '1px solid var(--line)',
-                  background: 'var(--surface)',
-                  padding: '12px 14px',
-                  boxShadow: '0 4px 16px -6px rgba(60,45,110,.12)',
-                }}
-              >
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                  <div style={{ fontSize: 13.5, fontWeight: 800, color: 'var(--ink)' }}>
-                    {new Date(refill.date * 1000).toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' })}
-                  </div>
-                  <div style={{ fontSize: 13, fontWeight: 800, color: 'var(--income)' }}>
-                    +{refill.quantity_added} {unit}
-                  </div>
-                </div>
-                <div style={{ marginTop: 4, fontSize: 11.5, color: 'var(--muted)' }}>
-                  Remaining before refill: {refill.remaining_qty_before_refill ?? 'n/a'}
-                </div>
-                {refill.transaction_id && (
-                  <Link
-                    to={`/transactions/${refill.transaction_id}/edit`}
-                    style={{ marginTop: 8, display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: 11.5, fontWeight: 700, color: 'var(--accent)' }}
-                  >
-                    Open linked transaction
-                    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><path d="M7 17 17 7M9 7h8v8" /></svg>
-                  </Link>
-                )}
-              </div>
-            ))}
+        {isEdit && (
+          <section className="mt-6" aria-label="Riwayat isi ulang">
+            <h2 className="mb-3 text-base font-extrabold text-ink">Riwayat isi ulang</h2>
+            {refills.length === 0 ? (
+              <p className="rounded-2xl border border-line bg-surface p-4 text-sm text-muted">Belum ada isi ulang.</p>
+            ) : (
+              <ul className="overflow-hidden rounded-[var(--radius-card)] border border-line bg-surface shadow-[var(--shadow-card)]">
+                {visibleRefills.map((refill) => (
+                  <li key={refill.id} className="border-b border-line px-4 py-3 last:border-b-0">
+                    <div className="flex items-center justify-between gap-3">
+                      <span className="text-sm font-bold text-ink">
+                        {new Date(refill.date * 1000).toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' })}
+                      </span>
+                      <span className="text-sm font-extrabold tabular-nums text-income">
+                        +{refill.quantity_added} {unit}
+                      </span>
+                    </div>
+                    <p className="mt-1 text-xs font-medium text-muted">
+                      Sisa sebelum isi ulang: {refill.remaining_qty_before_refill ?? '-'}
+                    </p>
+                    {refill.transaction_id && (
+                      <Link
+                        to={`/transactions/${refill.transaction_id}/edit`}
+                        className="mt-1.5 inline-block text-sm font-bold text-accent hover:underline"
+                      >
+                        Buka transaksi terkait
+                      </Link>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            )}
             {refills.length > 5 && (
-              <p style={{ fontSize: 12, color: 'var(--muted)' }}>
-                Showing latest 5 refills.
-              </p>
+              <p className="mt-2 text-xs font-medium text-muted">Menampilkan 5 isi ulang terakhir.</p>
             )}
-            {refills.length === 0 && (
-              <p style={{ fontSize: 13, color: 'var(--muted)' }}>No refills yet.</p>
-            )}
-          </div>
-        </section>
-      )}
+          </section>
+        )}
+      </div>
     </PageContainer>
   );
 }
