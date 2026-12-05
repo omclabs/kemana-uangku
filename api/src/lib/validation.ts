@@ -52,6 +52,9 @@ export const accountCreate = z.object({
 
 export const accountUpdate = accountCreate.partial().extend({
   is_active: z.boolean().optional(),
+  // The balance the client last saw. When it no longer matches, a balance change is rejected
+  // instead of silently adding an adjustment that cancels transactions entered since.
+  balance_before: z.number().finite().optional(),
 });
 
 export const configUpdate = z.object({

@@ -1,6 +1,6 @@
 import { Hono } from 'hono';
 import { getCurrentUser, type Bindings } from '../middleware/auth';
-import { requireNonReimbursement } from '../lib/access';
+import { requireAdmin, requireNonReimbursement } from '../lib/access';
 import { adjustBalanceStatement, transactionBalanceOps } from '../lib/balance';
 import { LIABILITY_ACCOUNT_TYPES } from '../lib/constants';
 import { applyActiveToggleFields, inPlaceholders, softDeleteStatement } from '../lib/db';
@@ -128,6 +128,33 @@ app.get('/', async (c) => {
     .all();
 
   return c.json(results, 200);
+});
+
+// Per account: the stored running balance against the sum of its active transactions.
+// A non-zero difference means the account has an opening balance set at creation, or
+// the running total no longer matches the ledger.
+app.get('/reconcile', async (c) => {
+  const forbidden = requireAdmin(c);
+  if (forbidden) return forbidden;
+
+  const { results } = await c.env.DB.prepare(
+    `SELECT a.id, a.name, a.type, a.balance,
+            COALESCE((SELECT SUM(CASE WHEN t.transfer_to IS NOT NULL OR t.type = 'expense' THEN -t.amount ELSE t.amount END)
+                      FROM transactions t WHERE t.account_id = a.id AND t.is_active = 1), 0)
+          + COALESCE((SELECT SUM(t.amount) FROM transactions t WHERE t.transfer_to = a.id AND t.is_active = 1), 0) AS ledger,
+            (SELECT MAX(t.date) FROM transactions t
+              WHERE t.account_id = a.id AND t.is_active = 1 AND t.note = ?) AS last_adjustment
+     FROM accounts a
+     WHERE a.is_active = 1
+     ORDER BY a.name COLLATE NOCASE`
+  )
+    .bind(ACCOUNT_ADJUSTMENT_NOTE)
+    .all<{ id: string; name: string; type: string; balance: number; ledger: number; last_adjustment: number | null }>();
+
+  return c.json(
+    (results ?? []).map((row) => ({ ...row, difference: row.balance - row.ledger })),
+    200
+  );
 });
 
 app.get('/:id', async (c) => {
@@ -417,6 +444,9 @@ app.put('/:id', async (c) => {
   const values: unknown[] = [];
   const targetBalance = body.balance;
   const currentBalance = existing.balance;
+  if (targetBalance !== undefined && body.balance_before !== undefined && body.balance_before !== currentBalance) {
+    return c.json({ error: 'Saldo akun sudah berubah sejak formulir dibuka. Muat ulang lalu coba lagi.' }, 409);
+  }
   const balanceDelta = targetBalance !== undefined ? targetBalance - currentBalance : 0;
 
   if (body.name !== undefined) {
