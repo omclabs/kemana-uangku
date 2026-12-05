@@ -4,8 +4,8 @@ import { ApiError, apiFetch } from '../../lib/api';
 import type { CategoryBudgetYear as CategoryBudgetYearData, CategoryBudgetYearMonth } from '../../lib/types';
 
 const MONTH_LABELS = [
-  'January', 'February', 'March', 'April', 'May', 'June',
-  'July', 'August', 'September', 'October', 'November', 'December',
+  'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni',
+  'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember',
 ];
 
 function XIcon() {
@@ -42,7 +42,7 @@ export default function CategoryBudgetYear({
         if (!cancelled) setMonths(data.months);
       })
       .catch((err) => {
-        if (!cancelled) setError(err instanceof ApiError ? err.message : 'Failed to load year budget');
+        if (!cancelled) setError(err instanceof ApiError ? err.message : 'Gagal memuat anggaran tahunan');
       })
       .finally(() => {
         if (!cancelled) setLoading(false);
@@ -75,7 +75,7 @@ export default function CategoryBudgetYear({
         );
       }
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : 'Failed to save budget');
+      setError(err instanceof ApiError ? err.message : 'Gagal menyimpan anggaran');
     } finally {
       setActiveMonthKey(null);
     }
@@ -90,112 +90,85 @@ export default function CategoryBudgetYear({
 
   return (
     <>
-    <div
-      role="dialog"
-      aria-modal="true"
-      style={{
-        position: 'fixed', inset: 0, background: 'rgba(15, 23, 42, 0.32)',
-        display: 'flex', alignItems: 'flex-end', justifyContent: 'center',
-        zIndex: 40, padding: 0,
-      }}
-      onClick={onClose}
-    >
       <div
-        style={{
-          width: '100%', maxWidth: 480, maxHeight: '85vh', overflowY: 'auto',
-          borderRadius: '24px 24px 0 0', border: '1px solid var(--line)',
-          background: 'var(--surface)', padding: 18,
-        }}
-        onClick={(event) => event.stopPropagation()}
+        role="dialog"
+        aria-modal="true"
+        aria-label={`Anggaran ${categoryName} per bulan`}
+        className="fixed inset-0 z-40 flex items-end justify-center bg-ink/40 sm:items-center sm:p-4"
+        onClick={onClose}
       >
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 14 }}>
-          <div>
-            <h2 style={{ margin: 0, fontSize: 16, fontWeight: 800, color: 'var(--ink)' }}>{categoryName}</h2>
-            <p style={{ margin: '2px 0 0', fontSize: 12, color: 'var(--muted)' }}>Budget by month · {year}</p>
-          </div>
-          <button
-            type="button"
-            aria-label="Close"
-            onClick={onClose}
-            style={{
-              width: 30, height: 30, borderRadius: 999, border: 'none',
-              background: 'var(--surface-2)', color: 'var(--muted)',
-              display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer',
-            }}
-          >
-            <XIcon />
-          </button>
-        </div>
-
-        {loading && <p style={{ textAlign: 'center', color: 'var(--muted)', padding: '24px 0' }}>Loading…</p>}
-        {error && <p style={{ textAlign: 'center', color: 'var(--expense)', padding: '12px 0', fontSize: 13 }}>{error}</p>}
-
-        {!loading && months && (
-          allUnsaved ? (
+        <div
+          className="max-h-[85vh] w-full max-w-md overflow-y-auto rounded-t-3xl border border-line bg-surface p-5 shadow-[var(--shadow-card)] sm:rounded-3xl"
+          onClick={(event) => event.stopPropagation()}
+        >
+          <div className="mb-4 flex items-center justify-between gap-3">
+            <div className="min-w-0">
+              <h2 className="truncate text-lg font-extrabold text-ink">{categoryName}</h2>
+              <p className="text-sm text-muted">Anggaran per bulan · {year}</p>
+            </div>
             <button
               type="button"
-              onClick={() => setActiveMonthKey(SEED_ALL)}
-              style={{
-                width: '100%', textAlign: 'left', cursor: 'pointer', fontFamily: 'inherit',
-                borderRadius: 16, border: '1.5px dashed var(--line)', background: 'var(--surface-2)',
-                padding: '16px', display: 'flex', alignItems: 'center', justifyContent: 'space-between',
-              }}
+              aria-label="Tutup"
+              onClick={onClose}
+              className="flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-xl bg-surface-2 text-muted transition-colors hover:text-ink"
             >
-              <span>
-                <span style={{ display: 'block', fontSize: 13.5, fontWeight: 700, color: 'var(--ink)' }}>
-                  Set budget for the year
-                </span>
-                <span style={{ display: 'block', marginTop: 2, fontSize: 11.5, color: 'var(--muted)' }}>
-                  Applies to all 12 months — you can adjust any month later
-                </span>
-              </span>
-              <span style={{ color: 'var(--accent)', fontSize: 20, fontWeight: 800 }}>+</span>
+              <XIcon />
             </button>
-          ) : (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-              {months.map((month, index) => (
-                <button
-                  key={month.month_key}
-                  type="button"
-                  onClick={() => setActiveMonthKey(month.month_key)}
-                  style={{
-                    width: '100%', textAlign: 'left', cursor: 'pointer', fontFamily: 'inherit',
-                    borderRadius: 12, border: '1px solid var(--line)',
-                    background: month.is_saved ? 'var(--surface-2)' : 'var(--surface)',
-                    padding: '10px 12px', display: 'flex', alignItems: 'center', justifyContent: 'space-between',
-                  }}
-                >
-                  <span style={{ fontSize: 13, fontWeight: 600, color: 'var(--ink)' }}>
-                    {MONTH_LABELS[index]}
-                  </span>
-                  <span style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                    <span style={{ fontSize: 13, fontWeight: 700, color: month.is_saved ? 'var(--ink)' : 'var(--muted)' }}>
-                      {new Intl.NumberFormat('id-ID').format(month.amount)}
-                    </span>
-                    {!month.is_saved && (
-                      <span style={{
-                        fontSize: 9, fontWeight: 700, color: 'var(--muted)',
-                        background: 'var(--line)', padding: '1px 6px', borderRadius: 999,
-                      }}>
-                        default
-                      </span>
-                    )}
-                  </span>
-                </button>
-              ))}
-            </div>
-          )
-        )}
-      </div>
-    </div>
+          </div>
 
-    {activeMonthKey !== null && (
-      <Calculator
-        initialValue={activeAmount}
-        onConfirm={handleConfirm}
-        onClose={() => setActiveMonthKey(null)}
-      />
-    )}
+          {loading && <p className="py-6 text-center text-muted">Memuat…</p>}
+          {error && <p role="alert" className="py-3 text-center text-sm text-expense">{error}</p>}
+
+          {!loading && months && (
+            allUnsaved ? (
+              <button
+                type="button"
+                onClick={() => setActiveMonthKey(SEED_ALL)}
+                className="flex w-full cursor-pointer items-center justify-between gap-3 rounded-2xl border-2 border-dashed border-line bg-surface-2 p-4 text-left transition-colors hover:border-accent"
+              >
+                <span>
+                  <span className="block text-sm font-bold text-ink">Atur anggaran satu tahun</span>
+                  <span className="mt-0.5 block text-xs text-muted">
+                    Berlaku untuk 12 bulan. Tiap bulan bisa diubah nanti.
+                  </span>
+                </span>
+                <span className="text-xl font-extrabold text-accent" aria-hidden="true">+</span>
+              </button>
+            ) : (
+              <div className="flex flex-col gap-2">
+                {months.map((month, index) => (
+                  <button
+                    key={month.month_key}
+                    type="button"
+                    onClick={() => setActiveMonthKey(month.month_key)}
+                    className={`flex min-h-12 w-full cursor-pointer items-center justify-between gap-3 rounded-xl border border-line px-4 text-left transition-colors hover:border-accent ${
+                      month.is_saved ? 'bg-surface-2' : 'bg-surface'
+                    }`}
+                  >
+                    <span className="text-sm font-semibold text-ink">{MONTH_LABELS[index]}</span>
+                    <span className="flex items-center gap-2">
+                      <span className={`text-sm font-bold tabular-nums ${month.is_saved ? 'text-ink' : 'text-muted'}`}>
+                        {new Intl.NumberFormat('id-ID').format(month.amount)}
+                      </span>
+                      {!month.is_saved && (
+                        <span className="rounded-full bg-line px-2 py-0.5 text-xs font-bold text-muted">bawaan</span>
+                      )}
+                    </span>
+                  </button>
+                ))}
+              </div>
+            )
+          )}
+        </div>
+      </div>
+
+      {activeMonthKey !== null && (
+        <Calculator
+          initialValue={activeAmount}
+          onConfirm={handleConfirm}
+          onClose={() => setActiveMonthKey(null)}
+        />
+      )}
     </>
   );
 }
