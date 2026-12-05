@@ -12,6 +12,7 @@ type CategoryRow = {
   type: 'income' | 'expense';
   parent_id: string | null;
   budget_monthly: number;
+  icon: string | null;
   is_active: number;
   created_at: number;
   updated_at: number;
@@ -87,8 +88,8 @@ app.post('/', async (c) => {
 
   await c.env.DB.prepare(
     `INSERT INTO categories
-      (id, name, type, parent_id, budget_monthly, created_by, updated_by)
-     VALUES (?, ?, ?, ?, ?, ?, ?)`
+      (id, name, type, parent_id, budget_monthly, icon, created_by, updated_by)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
   )
     .bind(
       id,
@@ -96,6 +97,7 @@ app.post('/', async (c) => {
       body.type,
       body.parent_id ?? null,
       body.budget_monthly ?? 0,
+      body.icon ?? null,
       actor?.id ?? null,
       actor?.id ?? null
     )
@@ -186,6 +188,10 @@ app.put('/:id', async (c) => {
   if (body.budget_monthly !== undefined) {
     fields.push('budget_monthly = ?');
     values.push(body.budget_monthly);
+  }
+  if (body.icon !== undefined) {
+    fields.push('icon = ?');
+    values.push(body.icon);
   }
   if (body.is_active !== undefined) {
     applyActiveToggleFields(fields, values, body.is_active, actor?.id ?? null);

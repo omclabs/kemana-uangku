@@ -325,7 +325,7 @@ export default function AccountPayment() {
           onClose={() => setPickerOpen(false)}
           allowParentSelection
           groupBy={(a) => accountGroup(a.type)}
-          icon={(a) => <AccountBadge name={a.name} type={a.type} />}
+          icon={(a) => <AccountBadge name={a.name} type={a.type} icon={a.icon} />}
           title="Akun pembayaran"
         />
       )}

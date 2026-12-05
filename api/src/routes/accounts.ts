@@ -30,6 +30,7 @@ type AccountRow = {
   count_transfer_as_expense: number;
   is_active: number;
   visible: number;
+  icon: string | null;
   created_at: number;
   updated_at: number;
 };
@@ -302,8 +303,8 @@ app.post('/', async (c) => {
 
   await c.env.DB.prepare(
     `INSERT INTO accounts
-      (id, name, type, balance, parent_id, credit_limit, billing_date, include_in_total, count_transfer_as_expense, visible, created_by, updated_by)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+      (id, name, type, balance, parent_id, credit_limit, billing_date, include_in_total, count_transfer_as_expense, visible, icon, created_by, updated_by)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
   )
     .bind(
       id,
@@ -316,6 +317,7 @@ app.post('/', async (c) => {
       body.include_in_total === undefined ? 1 : body.include_in_total ? 1 : 0,
       body.count_transfer_as_expense ? 1 : 0,
       body.visible === undefined ? 1 : body.visible ? 1 : 0,
+      body.icon ?? null,
       actor?.id ?? null,
       actor?.id ?? null
     )
@@ -448,6 +450,10 @@ app.put('/:id', async (c) => {
   if (body.visible !== undefined) {
     fields.push('visible = ?');
     values.push(body.visible ? 1 : 0);
+  }
+  if (body.icon !== undefined) {
+    fields.push('icon = ?');
+    values.push(body.icon);
   }
   if (body.is_active !== undefined) {
     applyActiveToggleFields(fields, values, body.is_active, actor?.id ?? null);

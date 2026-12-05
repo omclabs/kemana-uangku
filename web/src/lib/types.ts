@@ -31,6 +31,7 @@ export interface Account {
   count_transfer_as_expense: number;
   is_active: number;
   visible: number;
+  icon: string | null;
   computed_balance: number;
   created_at: number;
   updated_at: number;
@@ -46,6 +47,7 @@ export interface AccountInput {
   include_in_total?: boolean;
   count_transfer_as_expense?: boolean;
   visible?: boolean;
+  icon?: string | null;
   is_active?: boolean;
 }
 
@@ -59,6 +61,7 @@ export interface Category {
   type: CategoryType;
   parent_id: string | null;
   budget_monthly: number;
+  icon: string | null;
   is_active: number;
   created_at: number;
   updated_at: number;
@@ -69,6 +72,7 @@ export interface CategoryInput {
   type: CategoryType;
   parent_id?: string | null;
   budget_monthly?: number;
+  icon?: string | null;
   is_active?: boolean;
 }
 

@@ -1,6 +1,6 @@
 // Outline icon paths (24px grid) picked by keywords in the category name.
 // The child name is tried first, then the parent name, then a generic tag.
-const ICONS = {
+export const ICONS = {
   utensils: 'M6 3v8M4 3v5a2 2 0 0 0 4 0V3M6 11v10M17 3c-2 1.5-3 4-3 7h3v11',
   coffee: 'M4 8h13v6a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5V8zM17 9h1.5a2.5 2.5 0 0 1 0 5H17M8 3v2M12 3v2',
   cart: 'M3 4h2l2.4 11h10.2L20 8H6M9 20h.01M17 20h.01',
@@ -38,6 +38,15 @@ const ICONS = {
 } as const;
 
 export type CategoryIconName = keyof typeof ICONS;
+export const CATEGORY_ICON_LABEL: Record<CategoryIconName, string> = {
+  utensils: 'Makan', coffee: 'Kopi', cart: 'Belanja', bag: 'Tas', home: 'Rumah', bolt: 'Listrik',
+  gear: 'Servis', shirt: 'Pakaian', car: 'Mobil', fuel: 'BBM', bus: 'Bus', plane: 'Pesawat',
+  bed: 'Hotel', cross: 'Kesehatan', dumbbell: 'Olahraga', pill: 'Obat', shield: 'Asuransi',
+  percent: 'Bunga', wallet: 'Dompet', gift: 'Hadiah', briefcase: 'Kerja', trend: 'Investasi',
+  undo: 'Refund', star: 'Hobi', repeat: 'Langganan', smile: 'Anak', users: 'Keluarga', book: 'Edukasi',
+  sparkle: 'Perawatan', phone: 'Gadget', tag: 'Label', receipt: 'Struk', swap: 'Transfer', dots: 'Lainnya',
+};
+export const CATEGORY_ICON_NAMES = Object.keys(ICONS) as CategoryIconName[];
 
 // Specific words first; the first match wins.
 const RULES: Array<[RegExp, CategoryIconName]> = [
@@ -85,6 +94,7 @@ function match(name: string | null | undefined): CategoryIconName | null {
   return RULES.find(([pattern]) => pattern.test(name))?.[1] ?? null;
 }
 
-export function categoryIconPath(name: string, parentName?: string | null): string {
+export function categoryIconPath(name: string, parentName?: string | null, icon?: string | null): string {
+  if (icon && icon in ICONS) return ICONS[icon as CategoryIconName];
   return ICONS[match(name) ?? match(parentName) ?? 'tag'];
 }

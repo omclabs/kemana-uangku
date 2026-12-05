@@ -803,18 +803,18 @@ export default function TransactionForm() {
       {activeLookup === 'account' && (
         <TileLookup items={pickableAccounts} value={accountId} onSelect={handleAccountSelect}
           onClose={() => setActiveLookup(null)} allowParentSelection
-          parentSelectable={(a) => a.visible === 1} groupBy={(a) => accountGroup(a.type)} icon={(a) => <AccountBadge name={a.name} type={a.type} />}
+          parentSelectable={(a) => a.visible === 1} groupBy={(a) => accountGroup(a.type)} icon={(a) => <AccountBadge name={a.name} type={a.type} icon={a.icon} />}
           title={type === 'transfer' ? 'Akun asal' : 'Akun'} />
       )}
       {activeLookup === 'transferTo' && (
         <TileLookup items={pickableAccounts} value={transferTo} onSelect={setTransferTo}
           onClose={() => setActiveLookup(null)} allowParentSelection
-          parentSelectable={(a) => a.visible === 1} groupBy={(a) => accountGroup(a.type)} icon={(a) => <AccountBadge name={a.name} type={a.type} />}
+          parentSelectable={(a) => a.visible === 1} groupBy={(a) => accountGroup(a.type)} icon={(a) => <AccountBadge name={a.name} type={a.type} icon={a.icon} />}
           title="Akun tujuan" />
       )}
       {activeLookup === 'category' && (
         <TileLookup items={categoryItems} value={categoryId} onSelect={handleCategorySelect}
-          onClose={() => setActiveLookup(null)} allowParentSelection={false} inlineChildren icon={(c) => <CategoryBadge name={c.name} parentName={categoryItems.find((p) => p.id === c.parent_id)?.name} />}
+          onClose={() => setActiveLookup(null)} allowParentSelection={false} inlineChildren icon={(c) => <CategoryBadge name={c.name} icon={c.icon} parentName={categoryItems.find((p) => p.id === c.parent_id)?.name} />}
           title="Kategori" />
       )}
 

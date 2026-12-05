@@ -714,7 +714,7 @@ export default function TransactionList() {
           onClose={() => setBulkPickerOpen(false)}
           allowParentSelection={false}
           inlineChildren
-          icon={(c) => <CategoryBadge name={c.name} parentName={categories.find((p) => p.id === c.parent_id)?.name} />}
+          icon={(c) => <CategoryBadge name={c.name} icon={c.icon} parentName={categories.find((p) => p.id === c.parent_id)?.name} />}
           title="Kategori baru"
         />
       )}

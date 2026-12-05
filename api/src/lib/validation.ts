@@ -5,6 +5,7 @@ export const categoryCreate = z.object({
   type: z.enum(['income', 'expense']),
   parent_id: z.string().min(1).nullable().optional(),
   budget_monthly: z.number().nonnegative().finite().max(999_999_999).optional(),
+  icon: z.string().min(1).max(40).nullable().optional(),
 });
 
 export const categoryUpdate = categoryCreate.partial().extend({
@@ -46,6 +47,7 @@ export const accountCreate = z.object({
   include_in_total: z.boolean().optional(),
   count_transfer_as_expense: z.boolean().optional(),
   visible: z.boolean().optional(),
+  icon: z.string().min(1).max(40).nullable().optional(),
 });
 
 export const accountUpdate = accountCreate.partial().extend({

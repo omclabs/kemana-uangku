@@ -358,7 +358,7 @@ export default function TransactionCsvImport() {
           onSelect={(id) => { setAccountId(id); setActiveLookup(null); }}
           onClose={() => setActiveLookup(null)}
           title="Akun"
-          groupBy={(a) => accountGroup(a.type)} icon={(a) => <AccountBadge name={a.name} type={a.type} />}
+          groupBy={(a) => accountGroup(a.type)} icon={(a) => <AccountBadge name={a.name} type={a.type} icon={a.icon} />}
           allowParentSelection
         />
       )}
@@ -371,7 +371,7 @@ export default function TransactionCsvImport() {
           onClose={() => setActiveLookup(null)}
           title="Kategori"
           inlineChildren
-          icon={(c) => <CategoryBadge name={c.name} parentName={expenseCategories.find((p) => p.id === c.parent_id)?.name} />}
+          icon={(c) => <CategoryBadge name={c.name} icon={c.icon} parentName={expenseCategories.find((p) => p.id === c.parent_id)?.name} />}
           allowParentSelection={false}
         />
       )}

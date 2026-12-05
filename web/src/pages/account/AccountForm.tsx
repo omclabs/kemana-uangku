@@ -10,6 +10,9 @@ import Field from '../../components/Field';
 import { inputClass } from '../../components/fieldClass';
 import { ApiError, apiFetch } from '../../lib/api';
 import AccountTypeIcon from '../../components/AccountTypeIcon';
+import AccountBadge from '../../components/AccountBadge';
+import IconPicker from '../../components/IconPicker';
+import { BRAND_PRESETS, GENERIC_PRESETS } from '../../lib/accountIcons';
 import { ACCOUNT_TYPE_LABEL } from '../../lib/accountGroups';
 import { ACCOUNT_TYPES, type Account, type AccountInput, type AccountType } from '../../lib/types';
 
@@ -78,6 +81,7 @@ export default function AccountForm() {
   const [visible,        setVisible]        = useState(true);
   const [creditLimit,    setCreditLimit]    = useState('');
   const [billingDate,    setBillingDate]    = useState('');
+  const [icon,           setIcon]           = useState<string | null>(null);
   const [accounts,       setAccounts]       = useState<Account[]>([]);
   const [loading,        setLoading]        = useState(true);
   const [saving,         setSaving]         = useState(false);
@@ -103,6 +107,7 @@ export default function AccountForm() {
           setVisible(acct.visible === 1);
           setCreditLimit(acct.credit_limit !== null ? String(acct.credit_limit) : '');
           setBillingDate(acct.billing_date !== null ? String(acct.billing_date) : '');
+          setIcon(acct.icon ?? null);
         }
       } catch (err) {
         if (!cancelled) setError(err instanceof ApiError ? err.message : 'Gagal memuat akun');
@@ -126,6 +131,7 @@ export default function AccountForm() {
       count_transfer_as_expense: countTransferAsExpense,
       is_active:        isActive,
       visible,
+      icon,
       credit_limit:     type === 'credit_card' ? Number(creditLimit) : null,
       billing_date:     type === 'credit_card' ? Number(billingDate) : null,
     };
@@ -196,6 +202,19 @@ export default function AccountForm() {
 
           <Field label="Nama akun" htmlFor="name">
             <input id="name" className={inputClass} value={name} onChange={(e) => setName(e.target.value)} placeholder="contoh: BCA Tabungan" required />
+          </Field>
+
+          <Field label="Ikon" hint="Pilih ikon akun, atau biarkan otomatis berdasarkan nama.">
+            <IconPicker
+              label="Ikon akun"
+              value={icon}
+              onChange={setIcon}
+              autoNode={<AccountBadge name={name} type={type} />}
+              options={[
+                ...BRAND_PRESETS.map((p) => ({ key: p.key, label: p.label, node: <AccountBadge name="" type={type} icon={p.key} /> })),
+                ...GENERIC_PRESETS.map((p) => ({ key: p.key, label: p.label, node: <AccountBadge name="" type={type} icon={p.key} /> })),
+              ]}
+            />
           </Field>
 
           <Field

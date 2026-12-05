@@ -10,6 +10,9 @@ import PageContainer from '../../components/PageContainer';
 import Button from '../../components/Button';
 import Field from '../../components/Field';
 import { inputClass } from '../../components/fieldClass';
+import CategoryBadge from '../../components/CategoryBadge';
+import IconPicker from '../../components/IconPicker';
+import { CATEGORY_ICON_LABEL, CATEGORY_ICON_NAMES, categoryIconPath } from '../../lib/categoryIcons';
 
 export default function CategoryForm() {
   const { id } = useParams<{ id: string }>();
@@ -24,6 +27,7 @@ export default function CategoryForm() {
   const [parentId, setParentId] = useState(prefillParentId);
   const [budgetMonthly, setBudgetMonthly] = useState('0');
   const [isActive, setIsActive] = useState(true);
+  const [icon, setIcon] = useState<string | null>(null);
 
   const [categories, setCategories] = useState<Category[]>([]);
   const [loading, setLoading] = useState(true);
@@ -47,6 +51,7 @@ export default function CategoryForm() {
           setParentId(category.parent_id ?? '');
           setBudgetMonthly(String(category.budget_monthly ?? 0));
           setIsActive(category.is_active === 1);
+          setIcon(category.icon ?? null);
         }
       } catch (err) {
         if (!cancelled) {
@@ -73,6 +78,7 @@ export default function CategoryForm() {
       type,
       parent_id: parentId || null,
       budget_monthly: type === 'expense' ? Number(budgetMonthly || '0') : 0,
+      icon,
       is_active: isActive,
     };
 
@@ -118,7 +124,8 @@ export default function CategoryForm() {
   ];
   const children = visibleCategories.filter((c) => c.parent_id === id).sort(byName);
   const hasActiveChildren = children.some((c) => c.is_active === 1);
-  const previewVisual = categoryVisual(name || type);
+  const parentName = categories.find((c) => c.id === parentId)?.name ?? null;
+  const previewVisual = categoryVisual(parentName ?? (name || type));
 
   return (
     <PageContainer wide>
@@ -133,7 +140,9 @@ export default function CategoryForm() {
             className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-base font-extrabold"
             style={{ background: previewVisual.soft, color: previewVisual.color }}
           >
-            {initial(name || type)}
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d={categoryIconPath(name || type, parentName, icon)} />
+            </svg>
           </span>
           <div className="min-w-0">
             <p className="truncate text-sm font-bold text-ink">{name || 'Kategori baru'}</p>
@@ -153,6 +162,20 @@ export default function CategoryForm() {
               onChange={(e) => setName(e.target.value)}
               placeholder="contoh: Makan siang"
               required
+            />
+          </Field>
+
+          <Field label="Ikon" hint="Pilih ikon kategori, atau biarkan otomatis berdasarkan nama.">
+            <IconPicker
+              label="Ikon kategori"
+              value={icon}
+              onChange={setIcon}
+              autoNode={<CategoryBadge name={name || type} parentName={parentName} />}
+              options={CATEGORY_ICON_NAMES.map((key) => ({
+                key,
+                label: CATEGORY_ICON_LABEL[key],
+                node: <CategoryBadge name={name || type} parentName={parentName} icon={key} />,
+              }))}
             />
           </Field>
 

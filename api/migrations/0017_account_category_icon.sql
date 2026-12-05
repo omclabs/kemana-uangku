@@ -1,0 +1,2 @@
+ALTER TABLE accounts ADD COLUMN icon TEXT;
+ALTER TABLE categories ADD COLUMN icon TEXT;
