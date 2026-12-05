@@ -181,22 +181,21 @@ export default function AccountPayment() {
         title={`Bayar ${account.name}`}
         backTo={`/account/${account.id}/transaction`}
         info="Pilih transaksi kartu yang akan dilunasi, lalu pilih akun sumber pembayaran."
-        actions={
-          <div className="flex items-center gap-1.5">
+      />
+
+      <div className="mx-auto grid w-full max-w-3xl gap-4">
+        <div className="flex items-center justify-between gap-2">
             <button type="button" aria-label="Bulan sebelumnya" className={stepClass} onClick={() => setSelectedMonth((current) => new Date(current.getFullYear(), current.getMonth() - 1, 1))}>
               <ChevronLeftIcon />
             </button>
-            <span className="min-w-24 text-center text-sm font-bold text-ink">
+            <span className="flex-1 text-center text-sm font-bold text-ink">
               {selectedMonth.toLocaleString('id-ID', { month: 'short', year: 'numeric' })}
             </span>
             <button type="button" aria-label="Bulan berikutnya" className={stepClass} onClick={() => setSelectedMonth((current) => new Date(current.getFullYear(), current.getMonth() + 1, 1))}>
               <ChevronRightIcon />
             </button>
           </div>
-        }
-      />
 
-      <div className="mx-auto grid w-full max-w-3xl gap-4">
         <div className="rounded-[var(--radius-card)] border border-line bg-surface p-4 shadow-[var(--shadow-card)]">
           <p className="text-sm font-bold text-ink">Akun pembayaran</p>
           <button
