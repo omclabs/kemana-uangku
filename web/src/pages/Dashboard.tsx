@@ -15,7 +15,7 @@ const idr = new Intl.NumberFormat('id-ID', {
   maximumFractionDigits: 0,
 });
 
-const DONUT_COLORS = ['#F59E0B', '#3B82F6', '#8B5CF6', '#F43F5E', '#10B981'];
+const DONUT_COLORS = ['#F2B66D', '#7FA6F0', '#A78BDA', '#EE8FA0', '#6FCBA2'];
 
 const headerIconButtonStyle: CSSProperties = {
   width: 40, height: 40, borderRadius: 13, flexShrink: 0,

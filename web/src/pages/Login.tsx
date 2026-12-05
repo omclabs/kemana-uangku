@@ -41,42 +41,43 @@ export default function Login() {
     }
   }
 
-  const today = new Date().toLocaleDateString('id-ID', {
-    weekday: 'long', day: 'numeric', month: 'long', year: 'numeric',
-  });
-  const rowClass = 'flex items-center gap-4 border-b border-line py-1 focus-within:border-accent';
-  const labelClass = 'w-24 shrink-0 text-xs font-bold uppercase tracking-wider text-muted';
   const inputClass =
-    'min-h-12 w-full min-w-0 bg-transparent py-3 text-[15px] text-ink placeholder:text-muted outline-none';
+    'min-h-12 w-full rounded-xl border border-line bg-surface-2 px-3.5 pr-12 text-[15px] text-ink placeholder:text-muted outline-none transition-colors focus:border-accent focus:bg-surface';
+  const labelClass = 'mb-1.5 block text-xs font-bold uppercase tracking-wider text-muted';
 
   return (
-    <main className="flex min-h-dvh items-center justify-center bg-bg px-5 py-10">
-      <div className="w-full max-w-md">
-        <header className="flex items-center justify-between border-b-2 border-ink pb-3">
+    <main className="relative flex min-h-dvh items-center overflow-hidden bg-bg px-5 py-10 sm:px-10">
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute -right-6 top-1/2 -translate-y-1/2 select-none text-[clamp(14rem,48vw,40rem)] font-extrabold leading-none tracking-tighter text-transparent [-webkit-text-stroke:2px_var(--line)]"
+      >
+        Rp
+      </div>
+
+      <div className="relative mx-auto grid w-full max-w-5xl gap-10 lg:grid-cols-[1.2fr_1fr] lg:items-center">
+        <div>
           <div className="flex items-center gap-2.5">
-            <img src="/icon.svg" alt="kemana uangku logo" className="h-8 w-8 rounded-lg" />
-            <span className="text-sm font-extrabold tracking-tight text-ink">kemana uangku</span>
+            <img src="/icon.svg" alt="kemana uangku logo" className="h-9 w-9 rounded-xl" />
+            <span className="text-sm font-bold tracking-tight text-ink">kemana uangku</span>
           </div>
-          <time className="text-xs font-medium text-muted tabular-nums">{today}</time>
-        </header>
+          <h1 className="mt-8 text-[clamp(2.4rem,6vw,4.5rem)] font-extrabold leading-[1.02] tracking-tight text-ink">
+            catet, biar nggak{' '}
+            <span className="underline decoration-[var(--accent-2)] decoration-[6px] underline-offset-[10px]">boncos</span>.
+          </h1>
+        </div>
 
-        <h1 className="mt-10 text-4xl font-extrabold leading-[1.05] tracking-tight text-ink sm:text-5xl">
-          catet, biar
-          <br />
-          nggak boncos.
-        </h1>
-        <p className="mt-3 text-sm text-muted">Sign in to open your ledger.</p>
+        <div className="rounded-2xl border border-line bg-surface p-6 shadow-[var(--shadow-card)] sm:p-8">
+          <h2 className="text-lg font-extrabold tracking-tight text-ink">Sign in</h2>
 
-        <form onSubmit={handleSubmit} className="mt-8">
-          {passwordChanged && (
-            <div role="status" className="mb-4 border-l-2 border-income bg-income-soft px-3 py-2.5 text-sm font-semibold text-income">
-              Password updated. Sign in again with the new password.
-            </div>
-          )}
+          <form onSubmit={handleSubmit} className="mt-5 space-y-4">
+            {passwordChanged && (
+              <div role="status" className="rounded-xl bg-income-soft px-3 py-2.5 text-sm font-semibold text-income">
+                Password updated. Sign in again with the new password.
+              </div>
+            )}
 
-          <div className="border-t border-line">
-            <label htmlFor="username" className={rowClass}>
-              <span className={labelClass}>Username</span>
+            <div>
+              <label htmlFor="username" className={labelClass}>Username</label>
               <input
                 id="username"
                 value={username}
@@ -86,44 +87,47 @@ export default function Login() {
                 placeholder="your username"
                 className={inputClass}
               />
-            </label>
-            <label htmlFor="password" className={rowClass}>
-              <span className={labelClass}>Password</span>
-              <input
-                id="password"
-                type={showPassword ? 'text' : 'password'}
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                autoComplete="current-password"
-                required
-                placeholder="••••••••"
-                className={inputClass}
-              />
-              <button
-                type="button"
-                onClick={(e) => { e.preventDefault(); setShowPassword((v) => !v); }}
-                aria-label={showPassword ? 'Hide password' : 'Show password'}
-                className="flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-lg text-muted transition-colors hover:text-ink"
-              >
-                <EyeIcon open={showPassword} />
-              </button>
-            </label>
-          </div>
-
-          {error && (
-            <div role="alert" className="mt-4 border-l-2 border-expense bg-expense-soft px-3 py-2.5 text-sm font-medium text-expense">
-              {error}
             </div>
-          )}
 
-          <button
-            type="submit"
-            disabled={loading}
-            className="mt-6 min-h-12 w-full cursor-pointer rounded-lg bg-brand text-[15px] font-bold text-white transition-[opacity,transform] hover:opacity-90 active:scale-[.99] disabled:cursor-not-allowed disabled:opacity-60"
-          >
-            {loading ? 'Logging in…' : 'Log in'}
-          </button>
-        </form>
+            <div>
+              <label htmlFor="password" className={labelClass}>Password</label>
+              <div className="relative">
+                <input
+                  id="password"
+                  type={showPassword ? 'text' : 'password'}
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  autoComplete="current-password"
+                  required
+                  placeholder="••••••••"
+                  className={inputClass}
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword((v) => !v)}
+                  aria-label={showPassword ? 'Hide password' : 'Show password'}
+                  className="absolute right-1.5 top-1/2 flex h-10 w-10 -translate-y-1/2 cursor-pointer items-center justify-center rounded-lg text-muted transition-colors hover:text-ink"
+                >
+                  <EyeIcon open={showPassword} />
+                </button>
+              </div>
+            </div>
+
+            {error && (
+              <div role="alert" className="rounded-xl bg-expense-soft px-3.5 py-2.5 text-sm font-medium text-expense">
+                {error}
+              </div>
+            )}
+
+            <button
+              type="submit"
+              disabled={loading}
+              className="min-h-12 w-full cursor-pointer rounded-xl bg-brand text-[15px] font-bold text-white transition-[opacity,transform] hover:opacity-90 active:scale-[.99] disabled:cursor-not-allowed disabled:opacity-60"
+            >
+              {loading ? 'Logging in…' : 'Log in'}
+            </button>
+          </form>
+        </div>
       </div>
     </main>
   );
