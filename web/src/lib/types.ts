@@ -331,3 +331,17 @@ export interface CsvImportCommitInput {
   file_name?: string | null;
   draft_items: CsvImportDraftItem[];
 }
+
+export interface CsvImportRecord {
+  id: string;
+  file_name: string | null;
+  account_id: string;
+  account_name: string | null;
+  date: number;
+  row_count: number;
+  created_at: number;
+  created_by_name: string | null;
+  /** Transactions linked to this import. 0 for imports made before linking existed. */
+  linked_count: number;
+  active_count: number;
+}

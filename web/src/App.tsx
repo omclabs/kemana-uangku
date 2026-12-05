@@ -22,6 +22,7 @@ import TransactionList from './pages/transaction/TransactionList';
 import TransactionForm from './pages/transaction/TransactionForm';
 import TransactionReceiptImport from './pages/transaction/TransactionReceiptImport';
 import TransactionCsvImport from './pages/transaction/TransactionCsvImport';
+import TransactionImports from './pages/transaction/TransactionImports';
 import UserList from './pages/user/UserList';
 import UserForm from './pages/user/UserForm';
 import TrackedItemList from './pages/tracked-item/TrackedItemList';
@@ -97,6 +98,16 @@ export default function App() {
             <AuthLayout>
               <RoleGuard allowedRoles={['admin', 'user']}>
                 <TransactionCsvImport />
+              </RoleGuard>
+            </AuthLayout>
+          }
+        />
+        <Route
+          path="/transactions/imports"
+          element={
+            <AuthLayout>
+              <RoleGuard allowedRoles={['admin', 'user']}>
+                <TransactionImports />
               </RoleGuard>
             </AuthLayout>
           }

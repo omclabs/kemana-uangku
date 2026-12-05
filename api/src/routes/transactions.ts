@@ -205,7 +205,8 @@ async function createImportedExpenseRows(
   actorId: string | null,
   accountId: string,
   rows: Array<{ date: number; category_id: string; amount: number; note: string; merchant?: string | null; paid_status: 'paid' | 'settle' }>,
-  extraStatements: D1PreparedStatement[] = []
+  extraStatements: D1PreparedStatement[] = [],
+  importId: string | null = null
 ): Promise<TransactionRow[]> {
   const insertedIds: string[] = [];
   const statements: D1PreparedStatement[] = [];
@@ -217,9 +218,9 @@ async function createImportedExpenseRows(
     statements.push(
       db.prepare(
         `INSERT INTO transactions
-          (id, date, account_id, category_id, amount, note, merchant, type, transfer_to, fee, source, paid_status, recurring_group_id, recurring_mode, installment_index, installment_total, parent_transaction_id, created_by, updated_by)
-         VALUES (?, ?, ?, ?, ?, ?, ?, 'expense', NULL, NULL, 'bulk', ?, NULL, NULL, NULL, NULL, NULL, ?, ?)`
-      ).bind(id, row.date, accountId, row.category_id, row.amount, row.note, row.merchant ?? null, row.paid_status, actorId, actorId)
+          (id, date, account_id, category_id, amount, note, merchant, type, transfer_to, fee, source, paid_status, recurring_group_id, recurring_mode, installment_index, installment_total, parent_transaction_id, import_id, created_by, updated_by)
+         VALUES (?, ?, ?, ?, ?, ?, ?, 'expense', NULL, NULL, 'bulk', ?, NULL, NULL, NULL, NULL, NULL, ?, ?, ?)`
+      ).bind(id, row.date, accountId, row.category_id, row.amount, row.note, row.merchant ?? null, row.paid_status, importId, actorId, actorId)
     );
 
     balanceOps.push(
@@ -350,6 +351,97 @@ app.get('/merchants', async (c) => {
   ).bind(...values).all<{ merchant: string }>();
 
   return c.json(results.map((r) => r.merchant), 200);
+});
+
+type CsvImportRow = {
+  id: string;
+  file_name: string | null;
+  account_id: string;
+  account_name: string | null;
+  date: number;
+  row_count: number;
+  created_at: number;
+  created_by_name: string | null;
+  linked_count: number;
+  active_count: number;
+};
+
+// Imported files, newest first. linked_count/active_count only cover imports
+// made after transactions were linked to their import (migration 0018).
+app.get('/csv-imports', async (c) => {
+  const forbidden = requireNonReimbursement(c);
+  if (forbidden) return forbidden;
+
+  const { results } = await c.env.DB.prepare(
+    `SELECT i.id, i.file_name, i.account_id, a.name AS account_name, i.date, i.row_count, i.created_at,
+            u.username AS created_by_name,
+            (SELECT COUNT(*) FROM transactions t WHERE t.import_id = i.id) AS linked_count,
+            (SELECT COUNT(*) FROM transactions t WHERE t.import_id = i.id AND t.is_active = 1) AS active_count
+     FROM transaction_csv_imports i
+     LEFT JOIN accounts a ON a.id = i.account_id
+     LEFT JOIN users u ON u.id = i.created_by
+     ORDER BY i.created_at DESC, i.id DESC`
+  ).all<CsvImportRow>();
+
+  return c.json(results ?? [], 200);
+});
+
+// Remove an imported file's record so the same file can be imported again.
+// With ?with_transactions=true the still-active transactions it created are
+// soft-deleted too, and their balances reversed.
+app.delete('/csv-imports/:id', async (c) => {
+  const forbidden = requireNonReimbursement(c);
+  if (forbidden) return forbidden;
+
+  const actor = getCurrentUser(c);
+  const id = c.req.param('id');
+  const record = await c.env.DB.prepare('SELECT id FROM transaction_csv_imports WHERE id = ?')
+    .bind(id)
+    .first<{ id: string }>();
+  if (!record) {
+    return c.json({ error: 'Not found' }, 404);
+  }
+
+  const statements: D1PreparedStatement[] = [];
+  let removed = 0;
+  let minDate: number | null = null;
+
+  if (c.req.query('with_transactions') === 'true') {
+    const { results: rows } = await c.env.DB.prepare(
+      'SELECT * FROM transactions WHERE import_id = ? AND is_active = 1'
+    )
+      .bind(id)
+      .all<TransactionRow>();
+
+    removed = rows.length;
+    if (rows.length > 0) {
+      minDate = Math.min(...rows.map((row) => row.date));
+      const balanceOps = rows.flatMap((row) => transactionBalanceOps(toBalanceRow(row, row.amount), -1));
+      for (const op of mergeBalanceOps(balanceOps)) {
+        statements.push(adjustBalanceStatement(c.env.DB, op));
+      }
+      statements.push(
+        c.env.DB.prepare(
+          `UPDATE transactions
+           SET is_active = 0,
+               updated_by = ?,
+               deleted_by = ?,
+               deleted_at = unixepoch(),
+               updated_at = unixepoch()
+           WHERE import_id = ? AND is_active = 1`
+        ).bind(actor?.id ?? null, actor?.id ?? null, id)
+      );
+    }
+  }
+
+  statements.push(c.env.DB.prepare('DELETE FROM transaction_csv_imports WHERE id = ?').bind(id));
+  await c.env.DB.batch(statements);
+
+  if (minDate !== null) {
+    await rebuildMonthlyBalancesFrom(c.env.DB, minDate, actor?.id ?? null);
+  }
+
+  return c.json({ id, deleted: true, transactions_removed: removed }, 200);
 });
 
 app.get('/:id', async (c) => {
@@ -533,11 +625,12 @@ app.post('/import-csv/commit', async (c) => {
 
   const paidStatus: 'paid' | 'settle' = account.type === 'credit_card' ? 'settle' : 'paid';
 
+  const importId = crypto.randomUUID();
   const guardStatement = c.env.DB.prepare(
     `INSERT INTO transaction_csv_imports (id, file_hash, file_name, account_id, date, row_count, created_by)
      VALUES (?, ?, ?, ?, ?, ?, ?)`
   ).bind(
-    crypto.randomUUID(),
+    importId,
     body.file_hash,
     body.file_name ?? null,
     body.account_id,
@@ -560,7 +653,8 @@ app.post('/import-csv/commit', async (c) => {
         merchant: row.merchant?.trim() || null,
         paid_status: paidStatus,
       })),
-      [guardStatement]
+      [guardStatement],
+      importId
     );
   } catch (err) {
     if (err instanceof Error && /UNIQUE constraint failed:\s*transaction_csv_imports\.file_hash/i.test(err.message)) {

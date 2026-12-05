@@ -491,6 +491,11 @@ export default function TransactionList() {
                       Impor CSV
                     </Link>
                   )}
+                  {!isReimbursement && (
+                    <Link role="menuitem" to="/transactions/imports" onClick={() => setFabOpen(false)} className="min-h-11 rounded-xl px-3 py-2.5 text-sm font-bold text-ink transition-colors hover:bg-surface-2">
+                      Riwayat impor
+                    </Link>
+                  )}
                 </div>
               )}
             </div>
