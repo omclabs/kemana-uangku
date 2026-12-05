@@ -4,6 +4,7 @@ import PageContainer from '../../components/PageContainer';
 import PageHeader from '../../components/PageHeader';
 import { ChevronRightIcon } from '../../components/compactIcons';
 import { ApiError, apiFetch } from '../../lib/api';
+import { useCategoryList } from '../../lib/useCategoryList';
 import CategoryBadge from '../../components/CategoryBadge';
 import { daysLabel, daysLeft, formatRunOutDate } from '../../lib/trackedItems';
 import type { Category, TrackedItem } from '../../lib/types';
@@ -64,7 +65,7 @@ function AlertCard({ item, days, categories }: { item: TrackedItem; days: number
 
 export default function TrackedItemAlerts() {
   const [items, setItems] = useState<TrackedItem[]>([]);
-  const [categories, setCategories] = useState<Category[]>([]);
+  const categories = useCategoryList();
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [nowSec] = useState(() => Math.floor(Date.now() / 1000));
@@ -81,12 +82,6 @@ export default function TrackedItemAlerts() {
       .finally(() => {
         if (!cancelled) setLoading(false);
       });
-    // Icons only: the alerts still work if categories fail to load.
-    apiFetch<Category[]>('/categories?include_inactive=true')
-      .then((list) => {
-        if (!cancelled) setCategories(list);
-      })
-      .catch(() => {});
     return () => {
       cancelled = true;
     };

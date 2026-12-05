@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 
-export interface IconPickerOption {
+interface IconPickerOption {
   key: string;
   label: string;
   node: ReactNode;

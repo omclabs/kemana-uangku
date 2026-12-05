@@ -38,7 +38,7 @@ export const CATEGORY_ICON_NAMES = [
   'dots',
 ] as const;
 
-export type CategoryIconName = (typeof CATEGORY_ICON_NAMES)[number];
+type CategoryIconName = (typeof CATEGORY_ICON_NAMES)[number];
 
 export const CATEGORY_ICON_LABEL: Record<CategoryIconName, string> = {
   utensils: 'Makan', coffee: 'Kopi', cart: 'Belanja', bag: 'Tas', home: 'Rumah', bolt: 'Listrik',

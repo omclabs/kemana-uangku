@@ -4,6 +4,7 @@ import PageContainer from '../../components/PageContainer';
 import PageHeader from '../../components/PageHeader';
 import { ChevronRightIcon } from '../../components/compactIcons';
 import { ApiError, apiFetch } from '../../lib/api';
+import { useCategoryList } from '../../lib/useCategoryList';
 import CategoryBadge from '../../components/CategoryBadge';
 import MaskIcon from '../../components/MaskIcon';
 import { categoryIconUrl } from '../../lib/categoryIcons';
@@ -61,7 +62,7 @@ function ItemCard({ item, nowSec, categories }: { item: TrackedItem; nowSec: num
 
 export default function TrackedItemList() {
   const [items, setItems] = useState<TrackedItem[]>([]);
-  const [categories, setCategories] = useState<Category[]>([]);
+  const categories = useCategoryList();
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [nowSec] = useState(() => Math.floor(Date.now() / 1000));
@@ -78,12 +79,6 @@ export default function TrackedItemList() {
       .finally(() => {
         if (!cancelled) setLoading(false);
       });
-    // Icons only: the page still works if categories fail to load.
-    apiFetch<Category[]>('/categories?include_inactive=true')
-      .then((list) => {
-        if (!cancelled) setCategories(list);
-      })
-      .catch(() => {});
     return () => {
       cancelled = true;
     };

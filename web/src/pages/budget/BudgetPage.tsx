@@ -4,8 +4,9 @@ import PageHeader from '../../components/PageHeader';
 import CategoryBudgetYear from './CategoryBudgetYear';
 import { ChevronLeftIcon, ChevronRightIcon } from '../../components/compactIcons';
 import { ApiError, apiFetch } from '../../lib/api';
+import { useCategoryList } from '../../lib/useCategoryList';
 import CategoryBadge from '../../components/CategoryBadge';
-import type { BudgetItem, BudgetMonth, Category } from '../../lib/types';
+import type { BudgetItem, BudgetMonth } from '../../lib/types';
 
 function CalcIcon() {
   return (
@@ -64,7 +65,7 @@ function buildTotalAmounts(items: BudgetItem[]): Map<string, number> {
 export default function BudgetPage() {
   const [selectedMonth, setSelectedMonth] = useState(monthInputValue());
   const [items, setItems] = useState<BudgetItem[]>([]);
-  const [categories, setCategories] = useState<Category[]>([]);
+  const categories = useCategoryList();
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -94,18 +95,6 @@ export default function BudgetPage() {
 
   useEffect(reloadItems, [selectedMonth]);
 
-  useEffect(() => {
-    let cancelled = false;
-    // Icons only: the page still works if categories fail to load.
-    apiFetch<Category[]>('/categories?include_inactive=true')
-      .then((list) => {
-        if (!cancelled) setCategories(list);
-      })
-      .catch(() => {});
-    return () => {
-      cancelled = true;
-    };
-  }, []);
 
   const totalsById = useMemo(() => buildTotalAmounts(items), [items]);
   const topLevelItems = useMemo(
