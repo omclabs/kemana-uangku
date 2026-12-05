@@ -93,7 +93,7 @@ export function LineChart({ stats }: { stats: MonthStat[] }) {
   ].join(' ');
 
   return (
-    <svg viewBox={`0 0 ${CHART_LEFT + CHART_WIDTH + 8} ${CHART_HEIGHT + CHART_BOTTOM}`} className="mx-auto w-full max-w-[340px] overflow-visible" role="img" aria-label="Tren saldo">
+    <svg viewBox={`0 0 ${CHART_LEFT + CHART_WIDTH + 8} ${CHART_HEIGHT + CHART_BOTTOM}`} className="mx-auto w-full max-w-[370px] overflow-visible" role="img" aria-label="Tren saldo">
       <YAxis scale={scale} />
       <polygon points={area} fill="var(--accent)" opacity="0.1" />
       <polyline points={polyline} fill="none" stroke="var(--accent)" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
@@ -120,7 +120,7 @@ export function BarChart({ stats }: { stats: MonthStat[] }) {
   const gap = 3;
 
   return (
-    <svg viewBox={`0 0 ${CHART_LEFT + CHART_WIDTH + 8} ${CHART_HEIGHT + CHART_BOTTOM}`} className="mx-auto w-full max-w-[340px] overflow-visible" role="img" aria-label="Pemasukan dan pengeluaran per bulan">
+    <svg viewBox={`0 0 ${CHART_LEFT + CHART_WIDTH + 8} ${CHART_HEIGHT + CHART_BOTTOM}`} className="mx-auto w-full max-w-[370px] overflow-visible" role="img" aria-label="Pemasukan dan pengeluaran per bulan">
       <YAxis scale={scale} />
       {stats.map((stat, index) => {
         const centerX = CHART_LEFT + index * groupWidth + groupWidth / 2;
