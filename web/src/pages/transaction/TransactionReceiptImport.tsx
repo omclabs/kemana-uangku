@@ -23,6 +23,8 @@ const formatter = new Intl.NumberFormat('id-ID', {
   maximumFractionDigits: 0,
 });
 
+const KIND_LABEL: Record<string, string> = { item: 'Barang', voucher: 'Voucher', manual: 'Manual' };
+
 function rowIsValid(row: ReceiptImportDraftItem): boolean {
   if (!row.included) return true;
   return Boolean(row.note.trim()) && Number.isFinite(row.amount) && row.amount !== 0 && Boolean(row.category_id) && row.date > 0;
@@ -189,7 +191,6 @@ export default function TransactionReceiptImport() {
     return <p className="p-10 text-center text-muted">Memuat…</p>;
   }
 
-  const KIND_LABEL: Record<string, string> = { item: 'Barang', voucher: 'Voucher', manual: 'Manual' };
   const accountOptions = sortedAccounts.map((account) => ({ value: account.id, label: account.name }));
   const categoryOptions = expenseCategories.map((category) => ({ value: category.id, label: category.name }));
 

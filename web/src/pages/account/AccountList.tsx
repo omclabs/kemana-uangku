@@ -1,4 +1,3 @@
-import type { ReactNode } from 'react';
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ChevronRightIcon, EyeIcon } from '../../components/compactIcons';
@@ -8,7 +7,9 @@ import { LinkButton } from '../../components/Button';
 import { ApiError, apiFetch, getUser } from '../../lib/api';
 import { categoryVisual, initial } from '../../lib/categories';
 import { trimCompactDecimals } from '../../lib/format';
-import { ACCOUNT_TYPES, type Account, type AccountType } from '../../lib/types';
+import AccountTypeIcon from '../../components/AccountTypeIcon';
+import { ACCOUNT_TYPE_LABEL } from '../../lib/accountGroups';
+import { ACCOUNT_TYPES, type Account } from '../../lib/types';
 
 const fmt = new Intl.NumberFormat('id-ID', {
   style: 'currency', currency: 'IDR', maximumFractionDigits: 0,
@@ -23,79 +24,6 @@ function shortFmt(value: number): string {
   if (abs >= 1_000)     return `${sign}Rp ${Math.round(abs / 1_000)} rb`;
   return fmt.format(value);
 }
-
-const TYPE_META: Record<AccountType, { label: string; icon: ReactNode }> = {
-  bank: {
-    label: 'Bank',
-    icon: (
-      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-        <path d="M4 10h16M5 10l7-5 7 5M6 10v8M10 10v8M14 10v8M18 10v8M4 18h16"/>
-      </svg>
-    ),
-  },
-  cash: {
-    label: 'Tunai',
-    icon: (
-      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-        <rect x="2" y="6" width="20" height="12" rx="2"/>
-        <circle cx="12" cy="12" r="2.5"/>
-      </svg>
-    ),
-  },
-  autodebet: {
-    label: 'Auto Debet',
-    icon: (
-      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-        <path d="M3 12a9 9 0 0 1 15-6.7L21 8M3 12l3-2.7A9 9 0 0 0 21 12"/>
-      </svg>
-    ),
-  },
-  credit_card: {
-    label: 'Kartu Kredit',
-    icon: (
-      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-        <rect x="2" y="5" width="20" height="14" rx="2"/>
-        <path d="M2 10h20"/>
-      </svg>
-    ),
-  },
-  prepaid: {
-    label: 'Prabayar',
-    icon: (
-      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-        <rect x="2" y="5" width="20" height="14" rx="2"/>
-        <path d="M12 10v4M10 12h4"/>
-      </svg>
-    ),
-  },
-  savings: {
-    label: 'Tabungan',
-    icon: (
-      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-        <path d="M12 2a7 7 0 0 1 7 7c0 4.4-7 13-7 13S5 13.4 5 9a7 7 0 0 1 7-7z"/>
-        <circle cx="12" cy="9" r="2.5"/>
-      </svg>
-    ),
-  },
-  investment: {
-    label: 'Investasi',
-    icon: (
-      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-        <polyline points="22 7 13.5 15.5 8.5 10.5 2 17"/>
-        <polyline points="16 7 22 7 22 13"/>
-      </svg>
-    ),
-  },
-  loan: {
-    label: 'Pinjaman',
-    icon: (
-      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-        <path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/>
-      </svg>
-    ),
-  },
-};
-
 
 export default function AccountList() {
   const user = getUser();
@@ -191,12 +119,11 @@ export default function AccountList() {
           </section>
 
           {groups.map(({ type, items }) => {
-            const meta = TYPE_META[type];
             return (
-              <section key={type} aria-label={meta.label}>
+              <section key={type} aria-label={ACCOUNT_TYPE_LABEL[type]}>
                 <div className="mb-3 flex items-center gap-2 text-muted">
-                  <span className="opacity-80">{meta.icon}</span>
-                  <h2 className="text-xs font-bold uppercase tracking-wider">{meta.label}</h2>
+                  <span className="opacity-80"><AccountTypeIcon type={type} /></span>
+                  <h2 className="text-xs font-bold uppercase tracking-wider">{ACCOUNT_TYPE_LABEL[type]}</h2>
                   <span className="rounded-full bg-line px-2 py-0.5 text-xs font-bold">{items.length}</span>
                 </div>
 
