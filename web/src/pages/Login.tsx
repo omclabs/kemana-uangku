@@ -41,118 +41,90 @@ export default function Login() {
     }
   }
 
+  const today = new Date().toLocaleDateString('id-ID', {
+    weekday: 'long', day: 'numeric', month: 'long', year: 'numeric',
+  });
+  const rowClass = 'flex items-center gap-4 border-b border-line py-1 focus-within:border-accent';
+  const labelClass = 'w-24 shrink-0 text-xs font-bold uppercase tracking-wider text-muted';
   const inputClass =
-    'w-full rounded-[14px] border border-line bg-surface-2 py-3 pl-11 text-[15px] text-ink placeholder:text-muted outline-none transition-colors focus:border-accent focus:bg-surface';
+    'min-h-12 w-full min-w-0 bg-transparent py-3 text-[15px] text-ink placeholder:text-muted outline-none';
 
   return (
-    <div className="flex min-h-dvh bg-bg lg:grid lg:grid-cols-[1.05fr_1fr]">
-      <aside className="relative hidden overflow-hidden bg-gradient-to-br from-brand-2 via-brand to-accent-2 p-12 text-white lg:flex lg:flex-col lg:justify-between">
-        <div className="pointer-events-none absolute -left-24 -top-24 h-96 w-96 rounded-full bg-white/10 blur-3xl" />
-        <div className="pointer-events-none absolute -bottom-32 -right-20 h-[28rem] w-[28rem] rounded-full bg-sky-300/20 blur-3xl" />
-        <div className="relative flex items-center gap-3">
-          <img src="/icon.svg" alt="" className="h-11 w-11 rounded-2xl bg-white p-1.5" />
-          <div className="leading-none">
-            <div className="text-xs font-medium uppercase tracking-[0.22em] text-white/80">kemana</div>
-            <div className="text-2xl font-extrabold tracking-tight">uangku</div>
+    <main className="flex min-h-dvh items-center justify-center bg-bg px-5 py-10">
+      <div className="w-full max-w-md">
+        <header className="flex items-center justify-between border-b-2 border-ink pb-3">
+          <div className="flex items-center gap-2.5">
+            <img src="/icon.svg" alt="kemana uangku logo" className="h-8 w-8 rounded-lg" />
+            <span className="text-sm font-extrabold tracking-tight text-ink">kemana uangku</span>
           </div>
-        </div>
-        <div className="relative max-w-md">
-          <h2 className="text-4xl font-extrabold leading-tight tracking-tight">catet, biar nggak boncos.</h2>
-          <p className="mt-4 text-base text-white/85">
-            Track every account, transaction and budget in one calm place.
-          </p>
-        </div>
-        <p className="relative text-sm text-white/70">Personal finance tracker</p>
-      </aside>
+          <time className="text-xs font-medium text-muted tabular-nums">{today}</time>
+        </header>
 
-      <main className="flex flex-1 items-center justify-center px-4 py-10 sm:px-8">
-        <div className="w-full max-w-sm">
-          <div className="mb-8 flex flex-col items-center text-center lg:hidden">
-            <img src="/icon.svg" alt="kemana uangku logo" className="h-16 w-16 rounded-2xl bg-surface p-2 shadow-[var(--shadow-card)]" />
-            <div className="mt-4 leading-none">
-              <div className="text-xs font-medium uppercase tracking-[0.22em] text-muted">kemana</div>
-              <div className="text-3xl font-extrabold tracking-tight text-ink">uangku</div>
+        <h1 className="mt-10 text-4xl font-extrabold leading-[1.05] tracking-tight text-ink sm:text-5xl">
+          catet, biar
+          <br />
+          nggak boncos.
+        </h1>
+        <p className="mt-3 text-sm text-muted">Sign in to open your ledger.</p>
+
+        <form onSubmit={handleSubmit} className="mt-8">
+          {passwordChanged && (
+            <div role="status" className="mb-4 border-l-2 border-income bg-income-soft px-3 py-2.5 text-sm font-semibold text-income">
+              Password updated. Sign in again with the new password.
             </div>
-            <p className="mt-2 text-sm text-muted">catet, biar nggak boncos</p>
-          </div>
+          )}
 
-          <div className="rounded-[var(--radius-card)] border border-line bg-surface p-6 shadow-[var(--shadow-card)] sm:p-8">
-            <h1 className="text-xl font-extrabold tracking-tight text-ink">Welcome back</h1>
-            <p className="mt-1 text-sm text-muted">Sign in to your account</p>
-
-            <form onSubmit={handleSubmit} className="mt-6 space-y-4">
-              {passwordChanged && (
-                <div role="status" className="rounded-xl border border-income/30 bg-income-soft px-3 py-2.5 text-sm font-semibold text-income">
-                  Password updated. Sign in again with the new password.
-                </div>
-              )}
-
-              <div>
-                <label htmlFor="username" className="mb-1.5 block text-xs font-bold uppercase tracking-wider text-muted">
-                  Username
-                </label>
-                <div className="relative">
-                  <svg className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-muted" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                    <circle cx="12" cy="8" r="4" /><path d="M4 20c0-4 3.6-7 8-7s8 3 8 7" />
-                  </svg>
-                  <input
-                    id="username"
-                    value={username}
-                    onChange={(e) => setUsername(e.target.value)}
-                    autoComplete="username"
-                    required
-                    placeholder="Enter your username"
-                    className={`${inputClass} pr-4`}
-                  />
-                </div>
-              </div>
-
-              <div>
-                <label htmlFor="password" className="mb-1.5 block text-xs font-bold uppercase tracking-wider text-muted">
-                  Password
-                </label>
-                <div className="relative">
-                  <svg className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-muted" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                    <rect x="3" y="11" width="18" height="11" rx="2" /><path d="M7 11V7a5 5 0 0 1 10 0v4" />
-                  </svg>
-                  <input
-                    id="password"
-                    type={showPassword ? 'text' : 'password'}
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                    autoComplete="current-password"
-                    required
-                    placeholder="••••••••"
-                    className={`${inputClass} pr-12`}
-                  />
-                  <button
-                    type="button"
-                    onClick={() => setShowPassword((v) => !v)}
-                    aria-label={showPassword ? 'Hide password' : 'Show password'}
-                    className="absolute right-1.5 top-1/2 flex h-10 w-10 -translate-y-1/2 cursor-pointer items-center justify-center rounded-xl text-muted transition-colors hover:text-ink"
-                  >
-                    <EyeIcon open={showPassword} />
-                  </button>
-                </div>
-              </div>
-
-              {error && (
-                <div role="alert" className="rounded-xl border border-expense/30 bg-expense-soft px-3.5 py-2.5 text-sm font-medium text-expense">
-                  {error}
-                </div>
-              )}
-
+          <div className="border-t border-line">
+            <label htmlFor="username" className={rowClass}>
+              <span className={labelClass}>Username</span>
+              <input
+                id="username"
+                value={username}
+                onChange={(e) => setUsername(e.target.value)}
+                autoComplete="username"
+                required
+                placeholder="your username"
+                className={inputClass}
+              />
+            </label>
+            <label htmlFor="password" className={rowClass}>
+              <span className={labelClass}>Password</span>
+              <input
+                id="password"
+                type={showPassword ? 'text' : 'password'}
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                autoComplete="current-password"
+                required
+                placeholder="••••••••"
+                className={inputClass}
+              />
               <button
-                type="submit"
-                disabled={loading}
-                className="min-h-12 w-full cursor-pointer rounded-[14px] bg-gradient-to-br from-brand to-brand-2 text-[15px] font-extrabold text-white shadow-[0_10px_24px_-10px_var(--brand)] transition-[opacity,transform] active:scale-[.98] disabled:cursor-not-allowed disabled:opacity-60"
+                type="button"
+                onClick={(e) => { e.preventDefault(); setShowPassword((v) => !v); }}
+                aria-label={showPassword ? 'Hide password' : 'Show password'}
+                className="flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-lg text-muted transition-colors hover:text-ink"
               >
-                {loading ? 'Logging in…' : 'Log in'}
+                <EyeIcon open={showPassword} />
               </button>
-            </form>
+            </label>
           </div>
-        </div>
-      </main>
-    </div>
+
+          {error && (
+            <div role="alert" className="mt-4 border-l-2 border-expense bg-expense-soft px-3 py-2.5 text-sm font-medium text-expense">
+              {error}
+            </div>
+          )}
+
+          <button
+            type="submit"
+            disabled={loading}
+            className="mt-6 min-h-12 w-full cursor-pointer rounded-lg bg-brand text-[15px] font-bold text-white transition-[opacity,transform] hover:opacity-90 active:scale-[.99] disabled:cursor-not-allowed disabled:opacity-60"
+          >
+            {loading ? 'Logging in…' : 'Log in'}
+          </button>
+        </form>
+      </div>
+    </main>
   );
 }
