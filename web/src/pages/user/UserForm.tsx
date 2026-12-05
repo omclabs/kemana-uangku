@@ -160,7 +160,7 @@ export default function UserForm() {
       <PageHeader
         title={isEdit ? 'Edit User' : 'Add User'}
         backTo="/config/users"
-        info={isEdit ? 'Update access and role details.' : 'Create a new app user.'}
+        info={isEdit ? 'Ubah akses dan peran pengguna.' : 'Buat pengguna aplikasi baru.'}
       />
 
       <form onSubmit={handleSubmit}>

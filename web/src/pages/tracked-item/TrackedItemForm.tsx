@@ -144,7 +144,7 @@ export default function TrackedItemForm() {
       <PageHeader
         title={isEdit ? 'Edit Tracked Item' : 'Add Tracked Item'}
         backTo="/config/tracked-items"
-        info={isEdit ? 'Update the item settings and forecast rules.' : 'Create an item to forecast refill reminders.'}
+        info={isEdit ? 'Ubah pengaturan barang dan aturan perkiraan.' : 'Tambah barang agar kamu diingatkan sebelum habis.'}
       />
 
       <div

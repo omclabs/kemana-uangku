@@ -72,7 +72,7 @@ export default function ConfigPreferences() {
       <PageHeader
         title="General Settings"
         backTo="/config"
-        info="Currency and default timezone preferences."
+        info="Preferensi mata uang dan zona waktu bawaan."
         marginBottom={22}
       />
 

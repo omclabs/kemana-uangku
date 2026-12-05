@@ -50,7 +50,7 @@ export default function UserList() {
       <PageHeader
         title="Users"
         backTo="/config"
-        info="Manage app access and roles."
+        info="Kelola akses aplikasi dan peran pengguna."
         actions={(
           <LinkButton to="/config/users/new">Tambah pengguna</LinkButton>
         )}

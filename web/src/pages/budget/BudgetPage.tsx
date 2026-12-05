@@ -152,7 +152,7 @@ export default function BudgetPage() {
       <PageHeader
         title="Anggaran"
         backTo="/config"
-        info="Atur target anggaran bulanan untuk kategori pengeluaran."
+        info="Tentukan batas pengeluaran tiap kategori untuk bulan ini. Ketuk angka untuk mengatur anggaran per bulan."
         actions={(
           <button
             type="button"

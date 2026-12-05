@@ -174,7 +174,7 @@ export default function TransactionCsvImport() {
       <PageHeader
         title="Import Transactions (CSV)"
         backTo="/transactions"
-        info="Upload one CSV file, review the rows, then commit the final expenses."
+        info="Unggah satu file CSV, periksa barisnya, lalu simpan sebagai pengeluaran."
       />
 
       <form onSubmit={handleParse} className="space-y-3">
