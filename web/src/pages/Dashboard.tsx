@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import PageContainer from '../components/PageContainer';
 import { ApiError, apiFetch, getUser } from '../lib/api';
-import { categoryVisual } from '../lib/categories';
+import CategoryBadge from '../components/CategoryBadge';
 import { ChevronLeftIcon, ChevronRightIcon, EyeIcon } from '../components/compactIcons';
 import { maskAmount, trimCompactDecimals } from '../lib/format';
 import { useTheme } from '../lib/theme';
@@ -500,7 +500,8 @@ export default function Dashboard() {
 
               <div className="grid gap-2 md:grid-cols-2">
                 {visibleCategorySummaries.map((group) => {
-                  const visual = categoryVisual(group.name);
+                  const groupCategory = categories.find((c) => c.id === group.id);
+                  const groupParent = categories.find((c) => c.id === groupCategory?.parent_id);
                   const clickable = group.id !== null;
                   const categoryBudget = group.id ? categoryBudgetMap.get(group.id) ?? 0 : 0;
                   const hasBudget = group.type === 'expense' && categoryBudget > 0;
@@ -512,12 +513,7 @@ export default function Dashboard() {
                   const body = (
                     <>
                       <div className="flex items-center gap-3">
-                        <span
-                          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-sm font-extrabold"
-                          style={{ background: visual.soft, color: visual.color }}
-                        >
-                          {group.name.trim()[0]?.toUpperCase() ?? 'T'}
-                        </span>
+                        <CategoryBadge name={group.name} icon={groupCategory?.icon} parentName={groupParent?.name} large />
                         <div className="min-w-0 flex-1 text-left">
                           <div className="truncate text-sm font-bold text-ink">{group.name}</div>
                           {hasBudget && (
@@ -530,7 +526,7 @@ export default function Dashboard() {
                         {clickable && <span className="flex shrink-0 text-muted"><ChevronRightIcon size={14} /></span>}
                       </div>
                       {hasBudget && (
-                        <div className="ml-12 mt-2 h-1.5 overflow-hidden rounded-full bg-line">
+                        <div className="ml-[52px] mt-2 h-1.5 overflow-hidden rounded-full bg-line">
                           <div className="h-full rounded-full" style={{ width: `${barPct}%`, background: barColor, opacity: 0.8 }} />
                         </div>
                       )}
