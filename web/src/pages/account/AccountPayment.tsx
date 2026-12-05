@@ -183,7 +183,7 @@ export default function AccountPayment() {
         info="Pilih transaksi kartu yang akan dilunasi, lalu pilih akun sumber pembayaran."
       />
 
-      <div className="mx-auto grid w-full max-w-3xl gap-4">
+      <div className="mx-auto grid w-full max-w-3xl gap-4 pb-4">
         <div className="flex items-center justify-between gap-2">
             <button type="button" aria-label="Bulan sebelumnya" className={stepClass} onClick={() => setSelectedMonth((current) => new Date(current.getFullYear(), current.getMonth() - 1, 1))}>
               <ChevronLeftIcon />
@@ -279,15 +279,13 @@ export default function AccountPayment() {
           </div>
         )}
 
-        <div className="sticky bottom-20 z-10 space-y-3 rounded-[var(--radius-card)] border border-line bg-surface p-4 shadow-[var(--shadow-card)] md:bottom-4">
-          <dl className="grid grid-cols-2 gap-x-4 gap-y-3">
-            <SummaryItem label="Dipilih" value={`${selectedIds.length} transaksi`} />
-            <SummaryItem label="Total" value={`Rp ${statFmt(selectedTotal)}`} tone="expense" />
-            <SummaryItem label="Dari" value={paymentAccountId ? accountName(paymentAccountId) : '—'} />
-            <SummaryItem label="Ke" value={account.name} tone="accent" />
+        <div className="sticky bottom-20 z-10 flex items-center justify-between gap-3 rounded-[var(--radius-card)] border border-line bg-surface p-3 pl-4 shadow-[var(--shadow-card)] md:bottom-4">
+          <dl className="min-w-0">
+            <dt className="text-xs font-medium text-muted">{selectedIds.length} transaksi dipilih</dt>
+            <dd className="truncate text-base font-extrabold tabular-nums text-expense">Rp {statFmt(selectedTotal)}</dd>
           </dl>
-          <Button block disabled={saving} onClick={handleSubmit}>
-            {saving ? 'Menyimpan…' : 'Bayar yang dipilih'}
+          <Button disabled={saving} onClick={handleSubmit} className="shrink-0">
+            {saving ? 'Menyimpan…' : 'Bayar'}
           </Button>
         </div>
       </div>
@@ -305,23 +303,5 @@ export default function AccountPayment() {
         />
       )}
     </PageContainer>
-  );
-}
-
-function SummaryItem({
-  label,
-  value,
-  tone = 'ink',
-}: {
-  label: string;
-  value: string;
-  tone?: 'ink' | 'expense' | 'accent';
-}) {
-  const color = { ink: 'text-ink', expense: 'text-expense', accent: 'text-accent' }[tone];
-  return (
-    <div className="min-w-0">
-      <dt className="text-xs font-medium text-muted">{label}</dt>
-      <dd className={`mt-0.5 break-words text-sm font-extrabold tabular-nums ${color}`}>{value}</dd>
-    </div>
   );
 }
