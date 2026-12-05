@@ -23,6 +23,7 @@ import TransactionForm from './pages/transaction/TransactionForm';
 import TransactionReceiptImport from './pages/transaction/TransactionReceiptImport';
 import TransactionCsvImport from './pages/transaction/TransactionCsvImport';
 import TransactionImports from './pages/transaction/TransactionImports';
+import BalanceCheck from './pages/account/BalanceCheck';
 import UserList from './pages/user/UserList';
 import UserForm from './pages/user/UserForm';
 import TrackedItemList from './pages/tracked-item/TrackedItemList';
@@ -228,6 +229,16 @@ export default function App() {
             <AuthLayout>
               <RoleGuard allowedRoles={['admin', 'user']}>
                 <CategoryList />
+              </RoleGuard>
+            </AuthLayout>
+          }
+        />
+        <Route
+          path="/config/balance-check"
+          element={
+            <AuthLayout>
+              <RoleGuard allowedRoles={['admin']}>
+                <BalanceCheck />
               </RoleGuard>
             </AuthLayout>
           }

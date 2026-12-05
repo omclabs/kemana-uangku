@@ -41,6 +41,8 @@ export interface AccountInput {
   name: string;
   type: AccountType;
   balance?: number;
+  /** Balance the form was loaded with; the API rejects the change if it moved since. */
+  balance_before?: number;
   parent_id?: string | null;
   credit_limit?: number | null;
   billing_date?: number | null;

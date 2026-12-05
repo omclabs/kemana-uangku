@@ -190,6 +190,9 @@ export default function Config() {
           {!isReimbursement && (
             <Section title="Preferensi">
               <MenuRow to="/config/preferences" icon={<WalletIcon size={20} />} title="Pengaturan umum" subtitle={`${currency} · ${timezone}`} />
+              {user?.role === 'admin' && (
+                <MenuRow to="/config/balance-check" icon={<WalletIcon size={20} />} title="Periksa saldo" subtitle="Cocokkan saldo akun dengan transaksinya" />
+              )}
               <MenuRow to="/config/change-password" icon={<LockIcon size={20} />} title="Ubah kata sandi" subtitle="Perbarui kredensial login kamu" />
             </Section>
           )}

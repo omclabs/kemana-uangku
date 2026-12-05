@@ -74,6 +74,7 @@ export default function AccountForm() {
   const [name,           setName]           = useState('');
   const [type,           setType]           = useState<AccountType>('bank');
   const [balance,        setBalance]        = useState('0');
+  const [loadedBalance,  setLoadedBalance]  = useState('0');
   const [parentId,       setParentId]       = useState('');
   const [includeInTotal, setIncludeInTotal] = useState(true);
   const [countTransferAsExpense, setCountTransferAsExpense] = useState(false);
@@ -100,6 +101,7 @@ export default function AccountForm() {
           setName(acct.name);
           setType(acct.type);
           setBalance(String(acct.balance));
+          setLoadedBalance(String(acct.balance));
           setParentId(acct.parent_id ?? '');
           setIncludeInTotal(acct.include_in_total === 1);
           setCountTransferAsExpense(acct.count_transfer_as_expense === 1);
@@ -125,7 +127,9 @@ export default function AccountForm() {
     setSaving(true);
     const body: AccountInput = {
       name, type,
-      balance: Number(balance),
+      // On edit, send the balance only when it was changed, with the value the form was loaded with.
+      // Otherwise saving a name or icon would overwrite the balance with an outdated number.
+      ...(!isEdit ? { balance: Number(balance) } : Number(balance) !== Number(loadedBalance) ? { balance: Number(balance), balance_before: Number(loadedBalance) } : {}),
       parent_id:       parentId || null,
       include_in_total: includeInTotal,
       count_transfer_as_expense: countTransferAsExpense,
