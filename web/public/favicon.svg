@@ -1,9 +1,9 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
   <defs>
     <linearGradient id="bg" x1="0" y1="0" x2="1024" y2="1024" gradientUnits="userSpaceOnUse">
-      <stop offset="0%" stop-color="#3D2AAA"></stop>
-      <stop offset="45%" stop-color="#5B43E8"></stop>
-      <stop offset="100%" stop-color="#7B61F0"></stop>
+      <stop offset="0%" stop-color="#4338CA"></stop>
+      <stop offset="45%" stop-color="#2563EB"></stop>
+      <stop offset="100%" stop-color="#60A5FA"></stop>
     </linearGradient>
     <linearGradient id="wallet" x1="0" y1="0" x2="1024" y2="1024" gradientUnits="userSpaceOnUse">
       <stop offset="0%" stop-color="rgba(255,255,255,.95)"></stop>

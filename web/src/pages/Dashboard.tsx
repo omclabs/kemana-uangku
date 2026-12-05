@@ -259,7 +259,7 @@ export default function Dashboard() {
   ).items;
 
   return (
-    <PageContainer>
+    <PageContainer wide>
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 20 }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
           <div style={{
@@ -378,10 +378,10 @@ export default function Dashboard() {
       )}
 
       {!loading && !error && (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-          <div style={{
+        <div className="grid grid-cols-1 items-start gap-3.5 lg:grid-cols-2">
+          <div className="lg:col-span-2" style={{
             background: 'var(--surface)', border: '1px solid var(--line)',
-            borderRadius: 22, padding: 18,
+            borderRadius: 'var(--radius-card)', padding: 20, boxShadow: 'var(--shadow-card)',
           }}>
             <div style={{ display: 'flex', gap: 20 }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
@@ -494,7 +494,7 @@ export default function Dashboard() {
           {(donutCategories.length > 0 || (categoryTab === 'expense' && (totalBudget > 0 || expense > 0))) && (
             <div style={{
               background: 'var(--surface)', border: '1px solid var(--line)',
-              borderRadius: 22, padding: 18,
+              borderRadius: 'var(--radius-card)', padding: 20, boxShadow: 'var(--shadow-card)',
             }}>
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
                 <span style={{ fontSize: 15, fontWeight: 800, color: 'var(--ink)' }}>{donutTitle}</span>
@@ -579,7 +579,7 @@ export default function Dashboard() {
           {categorySummaries.length > 0 && (
             <div style={{
               background: 'var(--surface)', border: '1px solid var(--line)',
-              borderRadius: 22, padding: 18,
+              borderRadius: 'var(--radius-card)', padding: 20, boxShadow: 'var(--shadow-card)',
             }}>
               <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: 12 }}>
                 <div style={{

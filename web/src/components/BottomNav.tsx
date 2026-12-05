@@ -7,52 +7,25 @@ export default function BottomNav() {
 
   return (
     <nav
-      className="md:!hidden"
-      style={{
-        flexShrink: 0,
-        display: 'flex',
-        alignItems: 'stretch',
-        background: 'var(--surface)',
-        borderTop: '1px solid var(--line)',
-        paddingBottom: 'env(safe-area-inset-bottom)',
-        boxShadow: '0 -8px 24px rgba(0,0,0,.05)',
-      }}
+      aria-label="Main"
+      className="flex shrink-0 items-stretch border-t border-line bg-surface pb-[env(safe-area-inset-bottom)] shadow-[0_-8px_24px_rgba(15,23,42,.06)] md:hidden"
     >
       {items.map((item) => (
         <NavLink
           key={item.to}
           to={item.to}
-          style={({ isActive }) => ({
-            flex: 1,
-            display: 'flex',
-            flexDirection: 'column' as const,
-            alignItems: 'center',
-            justifyContent: 'center',
-            gap: 3,
-            padding: '6px 4px 8px',
-            minHeight: 56,
-            color: isActive ? 'var(--accent)' : 'var(--muted)',
-            textDecoration: 'none',
-            fontSize: 10,
-            fontWeight: isActive ? 700 : 600,
-            fontFamily: 'inherit',
-            transition: 'color .15s',
-          })}
+          className={({ isActive }) =>
+            `flex min-h-14 flex-1 flex-col items-center justify-center gap-0.5 px-1 pb-2 pt-1.5 text-[11px] transition-colors ${
+              isActive ? 'font-bold text-accent' : 'font-semibold text-muted'
+            }`
+          }
         >
           {({ isActive }) => (
             <>
               <span
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  padding: '4px 14px',
-                  borderRadius: 12,
-                  background: isActive
-                    ? 'color-mix(in srgb, var(--accent) 12%, transparent)'
-                    : 'transparent',
-                  transition: 'background .15s',
-                }}
+                className={`flex items-center justify-center rounded-xl px-4 py-1 transition-colors ${
+                  isActive ? 'bg-accent/10' : ''
+                }`}
               >
                 <svg
                   xmlns="http://www.w3.org/2000/svg"
@@ -64,7 +37,7 @@ export default function BottomNav() {
                   strokeWidth={isActive ? 2.2 : 1.9}
                   strokeLinecap="round"
                   strokeLinejoin="round"
-                  style={{ transition: 'stroke-width .15s' }}
+                  aria-hidden="true"
                 >
                   {item.icon}
                 </svg>
