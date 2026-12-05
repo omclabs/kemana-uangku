@@ -37,7 +37,7 @@ export default function StyledSelect({
   value,
   options,
   onChange,
-  placeholder = 'Select an option',
+  placeholder = 'Pilih salah satu',
   disabled = false,
 }: StyledSelectProps) {
   const [open, setOpen] = useState(false);
@@ -73,7 +73,7 @@ export default function StyledSelect({
   }, [open]);
 
   return (
-    <div ref={rootRef} style={{ position: 'relative' }}>
+    <div ref={rootRef} className="relative">
       <button
         type="button"
         aria-haspopup="listbox"
@@ -83,52 +83,17 @@ export default function StyledSelect({
         onClick={() => {
           if (!disabled) setOpen((current) => !current);
         }}
-        style={{
-          width: '100%',
-          border: '1px solid var(--line)',
-          borderRadius: 16,
-          padding: '12px 14px',
-          paddingRight: 54,
-          background: 'linear-gradient(180deg, color-mix(in srgb, var(--surface) 84%, white), var(--surface))',
-          boxShadow: open
-            ? '0 0 0 4px color-mix(in srgb, var(--accent) 14%, transparent), inset 0 1px 0 rgba(255,255,255,.55), 0 10px 24px -18px rgba(28,24,45,.35)'
-            : 'inset 0 1px 0 rgba(255,255,255,.5), 0 10px 24px -18px rgba(28,24,45,.35)',
-          color: selected ? 'var(--ink)' : 'var(--muted)',
-          cursor: disabled ? 'not-allowed' : 'pointer',
-          textAlign: 'left',
-          fontFamily: 'inherit',
-          fontSize: 15,
-          lineHeight: 1.3,
-          transition: 'border-color .15s, box-shadow .15s, opacity .15s',
-          opacity: disabled ? 0.7 : 1,
-          position: 'relative',
-        }}
+        className={`relative min-h-12 w-full rounded-xl border bg-surface py-2 pl-3.5 pr-11 text-left transition-colors disabled:cursor-not-allowed disabled:opacity-60 ${
+          open ? 'border-accent' : 'border-line hover:border-accent'
+        } ${disabled ? '' : 'cursor-pointer'}`}
       >
-        <span style={{ display: 'block', fontWeight: 600 }}>
+        <span className={`block text-[15px] font-semibold leading-tight ${selected ? 'text-ink' : 'text-muted'}`}>
           {selected?.label ?? placeholder}
         </span>
         {selected?.hint && (
-          <span style={{ display: 'block', marginTop: 2, fontSize: 11.5, color: 'var(--muted)', fontWeight: 500 }}>
-            {selected.hint}
-          </span>
+          <span className="mt-0.5 block text-xs font-medium text-muted">{selected.hint}</span>
         )}
-        <span
-          aria-hidden="true"
-          style={{
-            position: 'absolute',
-            top: 7,
-            right: 8,
-            bottom: 7,
-            width: 34,
-            borderRadius: 10,
-            background: 'color-mix(in srgb, var(--accent) 8%, white)',
-            border: '1px solid color-mix(in srgb, var(--accent) 12%, var(--line))',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            color: 'var(--muted)',
-          }}
-        >
+        <span aria-hidden="true" className="absolute right-3 top-1/2 -translate-y-1/2 text-muted">
           <Chevron open={open} />
         </span>
       </button>
@@ -137,21 +102,9 @@ export default function StyledSelect({
         <div
           id={listId}
           role="listbox"
-          style={{
-            position: 'absolute',
-            left: 0,
-            right: 0,
-            top: 'calc(100% + 10px)',
-            zIndex: 30,
-            borderRadius: 22,
-            border: '1px solid var(--line)',
-            background: 'color-mix(in srgb, var(--surface) 92%, white)',
-            boxShadow: '0 24px 44px -24px rgba(16,18,32,.28)',
-            padding: 8,
-            backdropFilter: 'blur(12px)',
-          }}
+          className="absolute inset-x-0 top-[calc(100%+8px)] z-30 rounded-2xl border border-line bg-surface p-2 shadow-[var(--shadow-card)]"
         >
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 6, maxHeight: 260, overflowY: 'auto' }}>
+          <div className="flex max-h-64 flex-col gap-1 overflow-y-auto">
             {options.map((option) => {
               const isSelected = option.value === value;
               return (
@@ -166,29 +119,13 @@ export default function StyledSelect({
                     onChange(option.value);
                     setOpen(false);
                   }}
-                  style={{
-                    width: '100%',
-                    border: isSelected ? '1px solid color-mix(in srgb, var(--accent) 22%, transparent)' : '1px solid transparent',
-                    borderRadius: 16,
-                    padding: '11px 12px',
-                    background: isSelected
-                      ? 'linear-gradient(135deg, color-mix(in srgb, var(--accent) 16%, white), color-mix(in srgb, var(--accent-2) 10%, white))'
-                      : 'transparent',
-                    color: isSelected ? 'var(--accent)' : 'var(--ink)',
-                    textAlign: 'left',
-                    fontFamily: 'inherit',
-                    cursor: option.disabled ? 'not-allowed' : 'pointer',
-                    opacity: option.disabled ? 0.5 : 1,
-                    transition: 'background .15s, border-color .15s, color .15s',
-                  }}
+                  className={`w-full rounded-xl px-3 py-2.5 text-left transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${
+                    isSelected ? 'bg-accent/10 text-accent' : 'text-ink hover:bg-surface-2'
+                  } ${option.disabled ? '' : 'cursor-pointer'}`}
                 >
-                  <span style={{ display: 'block', fontSize: 14.5, fontWeight: 700 }}>
-                    {option.label}
-                  </span>
+                  <span className="block text-sm font-bold">{option.label}</span>
                   {option.hint && (
-                    <span style={{ display: 'block', marginTop: 2, fontSize: 11.5, color: 'var(--muted)', fontWeight: 500 }}>
-                      {option.hint}
-                    </span>
+                    <span className="mt-0.5 block text-xs font-medium text-muted">{option.hint}</span>
                   )}
                 </button>
               );

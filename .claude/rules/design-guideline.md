@@ -65,6 +65,13 @@ Applies to every screen in `web/`. Reference screens: `src/pages/Login.tsx`, `sr
 - Form action row: stacked on phone with primary first, side by side on `sm` and up with primary on the right (`flex flex-col gap-3 sm:flex-row-reverse`). Destructive action sits below in its own `danger` block button.
 - No floating round "+" buttons. A create action is a labelled `Button` in the page header, or a fixed labelled `Button` when the screen has no header action.
 
+## 7b. Forms
+- Use `components/Field.tsx` for every field (bold label above, optional hint, error below) and `inputClass` from `components/fieldClass.ts` for text inputs. Use `StyledSelect` for dropdowns and `ToggleSwitch` for on/off. Do not hand-style inputs.
+- Controls are 48px tall (`min-h-12`), `rounded-xl`, `border-line`, and the focus state is `border-accent`.
+- A form sits in one card (`rounded-[var(--radius-card)] border bg-surface p-5 shadow-[var(--shadow-card)]`) at most `max-w-xl` wide and centred. A small preview card above it is fine when it helps.
+- Labels are Indonesian nouns (Nama, Jenis, Kategori induk). Optional fields say "(opsional)". Hints explain what the value does. Errors appear under the field or in one `role="alert"` block above the buttons.
+- Actions use the form action row from section 7a.
+
 ## 8. Motion and accessibility
 - Motion is for state change only (hover, press, route). Duration 150 to 300ms. No endless loops. `prefers-reduced-motion` is already honoured globally and must stay.
 - Every icon-only button has an `aria-label`. Form inputs have visible labels. Errors use `role="alert"`.
