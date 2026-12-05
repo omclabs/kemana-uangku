@@ -115,6 +115,7 @@ export const transactionCreate = z
 
 export const transactionUpdate = z.object({
   date: z.number().int().optional(),
+  account_id: z.string().min(1).optional(),
   category_id: z.string().min(1).nullable().optional(),
   amount: z.number().finite().max(999_999_999).refine((value) => value !== 0, { message: 'amount must not be zero' }).optional(),
   note: z.string().max(1000).optional(),

@@ -11,6 +11,8 @@ import StyledSelect from '../../components/StyledSelect';
 import Button from '../../components/Button';
 import TileLookup from '../../components/TileLookup';
 import CategoryBadge from '../../components/CategoryBadge';
+import AccountBadge from '../../components/AccountBadge';
+import { accountGroup } from '../../lib/accountGroups';
 import { ChevronLeftIcon, ChevronRightIcon, EyeIcon } from '../../components/compactIcons';
 import { CalendarView, MonthlyView } from '../../components/ledger/LedgerViews';
 import { useAmountVisibility } from '../../lib/amountVisibility';
@@ -146,7 +148,8 @@ export default function TransactionList() {
   const [merchantFilter, setMerchantFilter] = useState('');
   const [noteQuery, setNoteQuery] = useState('');
   const [fabOpen, setFabOpen] = useState(false);
-  const [bulkPickerOpen, setBulkPickerOpen] = useState(false);
+  const [bulkMenuOpen, setBulkMenuOpen] = useState(false);
+  const [bulkPicker, setBulkPicker] = useState<'category' | 'account' | null>(null);
   const [bulkBusy, setBulkBusy] = useState(false);
   const [bulkNotice, setBulkNotice] = useState<{ tone: 'ok' | 'error'; text: string } | null>(null);
 
@@ -380,36 +383,49 @@ export default function TransactionList() {
     withdrawal: month.expense,
     weeks: month.weeks.map((week) => ({ ...week, deposit: week.income, withdrawal: week.expense })),
   }));
-  // Bulk category change: one PUT per selected row, using the existing API.
-  // Transfer and fee rows cannot change category, and a category must match the
-  // row type, so the selection has to be all income or all expense.
-  function openBulkCategory() {
-    const eligible = selectedRows.filter((row) => row.type !== 'transfer' && row.transfer_to === null && row.parent_transaction_id === null);
-    const types = new Set(eligible.map((row) => row.type));
+  // Bulk edit: one PUT per selected row, using the existing API. Transfer and
+  // fee rows cannot change category or account. A category must match the row
+  // type, so a category change needs an all-income or all-expense selection.
+  // A row already paid by a card payment cannot change account.
+  const isPlainRow = (row: Transaction) => row.type !== 'transfer' && row.transfer_to === null && row.parent_transaction_id === null;
+
+  function openBulkPicker(kind: 'category' | 'account') {
+    setBulkMenuOpen(false);
+    const eligible = selectedRows.filter((row) => isPlainRow(row) && (kind === 'category' || row.payment_transaction_id === null));
     if (eligible.length === 0) {
-      setBulkNotice({ tone: 'error', text: 'Transfer dan biaya admin tidak bisa diubah kategorinya.' });
+      setBulkNotice({
+        tone: 'error',
+        text: kind === 'category'
+          ? 'Transfer dan biaya admin tidak bisa diubah kategorinya.'
+          : 'Transfer, biaya admin, dan transaksi yang sudah dibayar kartu tidak bisa dipindah akun.',
+      });
       return;
     }
-    if (types.size > 1) {
+    if (kind === 'category' && new Set(eligible.map((row) => row.type)).size > 1) {
       setBulkNotice({ tone: 'error', text: 'Pilih transaksi dengan jenis yang sama: pengeluaran saja atau pemasukan saja.' });
       return;
     }
     setBulkNotice(null);
-    setBulkPickerOpen(true);
+    setBulkPicker(kind);
   }
 
-  async function applyBulkCategory(categoryId: string) {
+  async function applyBulk(kind: 'category' | 'account', targetId: string) {
     const targets = selectedRows.filter((row) => (
-      row.type !== 'transfer' && row.transfer_to === null && row.parent_transaction_id === null && row.category_id !== categoryId
+      isPlainRow(row)
+      && (kind === 'category' ? row.category_id !== targetId : row.account_id !== targetId && row.payment_transaction_id === null)
     ));
     const skipped = selectedRows.length - targets.length;
+    setBulkPicker(null);
     setBulkBusy(true);
     setBulkNotice(null);
     let done = 0;
     const failures: string[] = [];
     for (const row of targets) {
       try {
-        await apiFetch(`/transactions/${row.id}`, { method: 'PUT', body: JSON.stringify({ category_id: categoryId }) });
+        await apiFetch(`/transactions/${row.id}`, {
+          method: 'PUT',
+          body: JSON.stringify(kind === 'category' ? { category_id: targetId } : { account_id: targetId }),
+        });
         done += 1;
       } catch (err) {
         failures.push(err instanceof ApiError ? err.message : 'Gagal mengubah');
@@ -422,7 +438,8 @@ export default function TransactionList() {
     }
     clearSelection();
     setBulkBusy(false);
-    const parts = [`${done} transaksi diubah ke ${categoryName(categoryId)}.`];
+    const label = kind === 'category' ? categoryName(targetId) : accountName(targetId);
+    const parts = [`${done} transaksi diubah ke ${label}.`];
     if (skipped > 0) parts.push(`${skipped} dilewati (sudah sama atau tidak bisa diubah).`);
     if (failures.length > 0) parts.push(`${failures.length} gagal: ${failures[0]}`);
     setBulkNotice({ tone: failures.length > 0 ? 'error' : 'ok', text: parts.join(' ') });
@@ -442,7 +459,21 @@ export default function TransactionList() {
             <>
               <Button variant="secondary" onClick={clearSelection}>Batal</Button>
               {!isReimbursement && (
-                <Button disabled={bulkBusy} onClick={openBulkCategory}>{bulkBusy ? 'Menyimpan…' : 'Ubah kategori'}</Button>
+                <div className="relative">
+                  <Button aria-haspopup="menu" aria-expanded={bulkMenuOpen} disabled={bulkBusy} onClick={() => setBulkMenuOpen((open) => !open)}>
+                    {bulkBusy ? 'Menyimpan…' : 'Ubah'}
+                  </Button>
+                  {bulkMenuOpen && (
+                    <div role="menu" className="absolute right-0 top-[calc(100%+8px)] z-20 flex w-44 flex-col gap-1 rounded-2xl border border-line bg-surface p-2 shadow-[var(--shadow-card)]">
+                      <button type="button" role="menuitem" onClick={() => openBulkPicker('category')} className="min-h-11 cursor-pointer rounded-xl px-3 py-2.5 text-left text-sm font-bold text-ink transition-colors hover:bg-surface-2">
+                        Ubah kategori
+                      </button>
+                      <button type="button" role="menuitem" onClick={() => openBulkPicker('account')} className="min-h-11 cursor-pointer rounded-xl px-3 py-2.5 text-left text-sm font-bold text-ink transition-colors hover:bg-surface-2">
+                        Ubah akun
+                      </button>
+                    </div>
+                  )}
+                </div>
               )}
             </>
           ) : (
@@ -467,6 +498,7 @@ export default function TransactionList() {
         }
       />
       {fabOpen && <div onClick={() => setFabOpen(false)} aria-hidden="true" className="fixed inset-0 z-10" />}
+      {bulkMenuOpen && <div onClick={() => setBulkMenuOpen(false)} aria-hidden="true" className="fixed inset-0 z-10" />}
 
       <div className="relative mb-4">
         <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-muted"><SearchIcon /></span>
@@ -706,16 +738,29 @@ export default function TransactionList() {
         </div>
       )}
 
-      {bulkPickerOpen && (
+      {bulkPicker === 'category' && (
         <TileLookup
           items={categories.filter((c) => c.type === (selectedRows.find((row) => row.type !== 'transfer')?.type ?? 'expense'))}
           value={null}
-          onSelect={(id) => { void applyBulkCategory(id); }}
-          onClose={() => setBulkPickerOpen(false)}
+          onSelect={(id) => { void applyBulk('category', id); }}
+          onClose={() => setBulkPicker(null)}
           allowParentSelection={false}
           inlineChildren
           icon={(c) => <CategoryBadge name={c.name} icon={c.icon} parentName={categories.find((p) => p.id === c.parent_id)?.name} />}
           title="Kategori baru"
+        />
+      )}
+      {bulkPicker === 'account' && (
+        <TileLookup
+          items={accounts.filter((a) => a.is_active === 1)}
+          value={null}
+          onSelect={(id) => { void applyBulk('account', id); }}
+          onClose={() => setBulkPicker(null)}
+          allowParentSelection
+          parentSelectable={(a) => a.visible === 1}
+          groupBy={(a) => accountGroup(a.type)}
+          icon={(a) => <AccountBadge name={a.name} type={a.type} icon={a.icon} />}
+          title="Akun baru"
         />
       )}
     </PageContainer>

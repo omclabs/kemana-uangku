@@ -845,6 +845,31 @@ app.put('/:id', async (c) => {
     }
   }
 
+  const newAccountId = body.account_id ?? existing.account_id;
+  const accountChanged = newAccountId !== existing.account_id;
+  let newPaidStatus: 'paid' | 'settle' | undefined = body.paid_status;
+  if (accountChanged) {
+    if (actor?.role === 'reimbursement') {
+      return c.json({ error: 'Forbidden' }, 403);
+    }
+    if (existing.transfer_to !== null || existing.parent_transaction_id !== null) {
+      return c.json({ error: 'cannot change account on a transfer or fee row' }, 400);
+    }
+    if (existing.payment_transaction_id !== null) {
+      return c.json({ error: 'cannot change account on a transaction already paid by a card payment' }, 400);
+    }
+    const newAccountForbidden = await requireAccountAccess(c, newAccountId);
+    if (newAccountForbidden) return newAccountForbidden;
+    const newAccount = await loadActiveAccount(c.env.DB, newAccountId);
+    if (!newAccount) {
+      return c.json({ error: 'account_id not found or inactive' }, 400);
+    }
+    // Credit-card rows are unpaid until a card payment settles them; other accounts pay immediately.
+    if (newPaidStatus === undefined) {
+      newPaidStatus = newAccount.type === 'credit_card' ? 'settle' : 'paid';
+    }
+  }
+
   if ((existing.type !== 'expense' || existing.transfer_to !== null || existing.parent_transaction_id !== null) && trackRefillFieldsPresent(body)) {
     return c.json({ error: 'tracked item refill is only allowed for expense transactions' }, 400);
   }
@@ -880,7 +905,7 @@ app.put('/:id', async (c) => {
     balanceOps.push(...transactionBalanceOps(toBalanceRow(existing, existing.amount), -1));
   }
   if (newIsActive === 1) {
-    balanceOps.push(...transactionBalanceOps(toBalanceRow(existing, newAmount), 1));
+    balanceOps.push(...transactionBalanceOps(toBalanceRow({ ...existing, account_id: newAccountId }, newAmount), 1));
   }
 
   // Cascade is_active flips to fee-row children, mirroring soft-delete's cascade,
@@ -908,6 +933,10 @@ app.put('/:id', async (c) => {
     fields.push('date = ?');
     values.push(body.date);
   }
+  if (accountChanged) {
+    fields.push('account_id = ?');
+    values.push(newAccountId);
+  }
   if (body.category_id !== undefined) {
     fields.push('category_id = ?');
     values.push(body.category_id);
@@ -924,9 +953,9 @@ app.put('/:id', async (c) => {
     fields.push('merchant = ?');
     values.push(body.merchant || null);
   }
-  if (body.paid_status !== undefined) {
+  if (newPaidStatus !== undefined) {
     fields.push('paid_status = ?');
-    values.push(body.paid_status);
+    values.push(newPaidStatus);
   }
   if (body.is_active !== undefined) {
     fields.push('is_active = ?');
