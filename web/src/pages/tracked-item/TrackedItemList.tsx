@@ -4,12 +4,15 @@ import PageContainer from '../../components/PageContainer';
 import PageHeader from '../../components/PageHeader';
 import { ChevronRightIcon } from '../../components/compactIcons';
 import { ApiError, apiFetch } from '../../lib/api';
-import { categoryVisual, initial } from '../../lib/categories';
+import CategoryBadge from '../../components/CategoryBadge';
+import MaskIcon from '../../components/MaskIcon';
+import { categoryIconUrl } from '../../lib/categoryIcons';
 import { daysLabel, daysLeft, formatRunOutDate } from '../../lib/trackedItems';
-import type { TrackedItem } from '../../lib/types';
+import type { Category, TrackedItem } from '../../lib/types';
 
-function ItemCard({ item, nowSec }: { item: TrackedItem; nowSec: number }) {
-  const visual = categoryVisual(item.category_name ?? item.name);
+function ItemCard({ item, nowSec, categories }: { item: TrackedItem; nowSec: number; categories: Category[] }) {
+  const category = categories.find((c) => c.id === item.category_id);
+  const parent = categories.find((c) => c.id === category?.parent_id);
   const alert = Boolean(item.alert_active);
   const inactive = !item.is_active;
 
@@ -30,14 +33,13 @@ function ItemCard({ item, nowSec }: { item: TrackedItem; nowSec: number }) {
             : 'border-line bg-surface shadow-[var(--shadow-card)]'
       }`}
     >
-      <span
-        className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-base font-extrabold ${
-          inactive ? 'border border-line bg-surface text-muted' : ''
-        }`}
-        style={inactive ? undefined : { background: visual.soft, color: visual.color }}
-      >
-        {initial(item.name)}
-      </span>
+      {inactive ? (
+        <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-line bg-surface text-muted">
+          <MaskIcon src={categoryIconUrl(item.category_name ?? '', parent?.name, category?.icon)} size={22} />
+        </span>
+      ) : (
+        <CategoryBadge name={item.category_name ?? item.name} icon={category?.icon} parentName={parent?.name} large />
+      )}
 
       <div className="min-w-0 flex-1">
         <div className={`truncate text-sm font-bold ${inactive ? 'text-muted' : 'text-ink'}`}>{item.name}</div>
@@ -59,6 +61,7 @@ function ItemCard({ item, nowSec }: { item: TrackedItem; nowSec: number }) {
 
 export default function TrackedItemList() {
   const [items, setItems] = useState<TrackedItem[]>([]);
+  const [categories, setCategories] = useState<Category[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [nowSec] = useState(() => Math.floor(Date.now() / 1000));
@@ -75,6 +78,12 @@ export default function TrackedItemList() {
       .finally(() => {
         if (!cancelled) setLoading(false);
       });
+    // Icons only: the page still works if categories fail to load.
+    apiFetch<Category[]>('/categories?include_inactive=true')
+      .then((list) => {
+        if (!cancelled) setCategories(list);
+      })
+      .catch(() => {});
     return () => {
       cancelled = true;
     };
@@ -164,7 +173,7 @@ export default function TrackedItemList() {
           ) : (
             <div className="grid gap-3 md:grid-cols-2">
               {sortedItems.map((item) => (
-                <ItemCard key={item.id} item={item} nowSec={nowSec} />
+                <ItemCard key={item.id} item={item} nowSec={nowSec} categories={categories} />
               ))}
             </div>
           )}

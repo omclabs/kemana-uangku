@@ -4,8 +4,8 @@ import PageHeader from '../../components/PageHeader';
 import CategoryBudgetYear from './CategoryBudgetYear';
 import { ChevronLeftIcon, ChevronRightIcon } from '../../components/compactIcons';
 import { ApiError, apiFetch } from '../../lib/api';
-import { categoryVisual, initial } from '../../lib/categories';
-import type { BudgetItem, BudgetMonth } from '../../lib/types';
+import CategoryBadge from '../../components/CategoryBadge';
+import type { BudgetItem, BudgetMonth, Category } from '../../lib/types';
 
 function CalcIcon() {
   return (
@@ -64,6 +64,7 @@ function buildTotalAmounts(items: BudgetItem[]): Map<string, number> {
 export default function BudgetPage() {
   const [selectedMonth, setSelectedMonth] = useState(monthInputValue());
   const [items, setItems] = useState<BudgetItem[]>([]);
+  const [categories, setCategories] = useState<Category[]>([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -92,6 +93,19 @@ export default function BudgetPage() {
   }
 
   useEffect(reloadItems, [selectedMonth]);
+
+  useEffect(() => {
+    let cancelled = false;
+    // Icons only: the page still works if categories fail to load.
+    apiFetch<Category[]>('/categories?include_inactive=true')
+      .then((list) => {
+        if (!cancelled) setCategories(list);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   const totalsById = useMemo(() => buildTotalAmounts(items), [items]);
   const topLevelItems = useMemo(
@@ -202,7 +216,6 @@ export default function BudgetPage() {
         <div className="grid items-start gap-4 md:grid-cols-2">
           {topLevelItems.map((item) => {
             const children = childrenByParent.get(item.category_id) ?? [];
-            const visual = categoryVisual(item.name);
             const totalAmount = totalsById.get(item.category_id) ?? item.own_amount;
 
             return (
@@ -212,12 +225,7 @@ export default function BudgetPage() {
                 className="overflow-hidden rounded-[var(--radius-card)] border border-line bg-surface shadow-[var(--shadow-card)]"
               >
                 <div className="flex items-center gap-3 p-4">
-                  <span
-                    className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-sm font-extrabold"
-                    style={{ background: visual.soft, color: visual.color }}
-                  >
-                    {initial(item.name)}
-                  </span>
+                  <CategoryBadge name={item.name} icon={categories.find((c) => c.id === item.category_id)?.icon} large />
                   <div className="min-w-0 flex-1">
                     <h2 className="truncate text-sm font-bold text-ink">{item.name}</h2>
                     <p className="text-xs font-medium text-muted">Total {idr.format(totalAmount)}</p>

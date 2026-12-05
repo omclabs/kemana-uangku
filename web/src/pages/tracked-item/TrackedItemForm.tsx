@@ -8,7 +8,7 @@ import Button from '../../components/Button';
 import Field from '../../components/Field';
 import { inputClass } from '../../components/fieldClass';
 import { ApiError, apiFetch } from '../../lib/api';
-import { categoryVisual, initial } from '../../lib/categories';
+import CategoryBadge from '../../components/CategoryBadge';
 import type { Category, TrackedItem, TrackedItemInput, TrackedItemRefill } from '../../lib/types';
 
 const UNIT_SUGGESTIONS = ['kWh', 'botol', 'kg', 'pak', 'galon', 'tabung'];
@@ -102,7 +102,7 @@ export default function TrackedItemForm() {
   }
 
   const activeCategory = categories.find((category) => category.id === categoryId) ?? null;
-  const previewVisual = categoryVisual(activeCategory?.name || name || unit || 'Barang');
+  const activeParent = categories.find((category) => category.id === activeCategory?.parent_id) ?? null;
   const categoryOptions = categories.map((category) => ({
     value: category.id,
     label: category.name,
@@ -122,12 +122,7 @@ export default function TrackedItemForm() {
 
       <div className="mx-auto w-full max-w-xl">
         <div className="mb-4 flex items-center gap-3 rounded-2xl border border-line bg-surface p-4 shadow-[var(--shadow-card)]">
-          <span
-            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-base font-extrabold"
-            style={{ background: previewVisual.soft, color: previewVisual.color }}
-          >
-            {initial(name || unit || 'Barang')}
-          </span>
+          <CategoryBadge name={activeCategory?.name || name || unit || 'Barang'} icon={activeCategory?.icon} parentName={activeParent?.name} large />
           <div className="min-w-0">
             <p className="truncate text-sm font-bold text-ink">{name || 'Barang baru'}</p>
             <p className="truncate text-xs font-medium text-muted">
