@@ -1,8 +1,8 @@
-import { useEffect, useMemo, useState, type CSSProperties } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import PageContainer from '../components/PageContainer';
 import { ApiError, apiFetch, getUser } from '../lib/api';
-import { categoryVisual, initial } from '../lib/categories';
+import { categoryVisual } from '../lib/categories';
 import { ChevronLeftIcon, ChevronRightIcon, EyeIcon } from '../components/compactIcons';
 import { maskAmount, trimCompactDecimals } from '../lib/format';
 import { useTheme } from '../lib/theme';
@@ -15,15 +15,7 @@ const idr = new Intl.NumberFormat('id-ID', {
   maximumFractionDigits: 0,
 });
 
-const DONUT_COLORS = ['#F59E0B', '#3B82F6', '#8B5CF6', '#F43F5E', '#10B981'];
-
-const headerIconButtonStyle: CSSProperties = {
-  width: 40, height: 40, borderRadius: 13, flexShrink: 0,
-  border: '1px solid var(--line)', background: 'var(--surface)',
-  color: 'var(--muted)', display: 'flex', alignItems: 'center',
-  justifyContent: 'center', cursor: 'pointer',
-  boxShadow: '0 2px 8px rgba(0,0,0,.04)',
-};
+const DONUT_COLORS = ['#F2B66D', '#7FA6F0', '#A78BDA', '#EE8FA0', '#6FCBA2'];
 
 function shortCurrency(value: number): string {
   if (value >= 1_000_000) return `Rp ${trimCompactDecimals(value / 1_000_000, 1)} jt`;
@@ -46,7 +38,7 @@ function ChartSeriesPoint({
       <span style={{
         position: 'absolute', left: `${x}%`, top: `${y}%`,
         transform: anchorAbove ? `translate(${xAnchor}%, calc(-100% - 5px))` : `translate(${xAnchor}%, 5px)`,
-        fontSize: 8.5, fontWeight: 700, color, whiteSpace: 'nowrap',
+        fontSize: 10, fontWeight: 700, color, whiteSpace: 'nowrap',
       }}>
         {shortCurrency(value)}
       </span>
@@ -160,7 +152,7 @@ export default function Dashboard() {
     ?? monthTx.filter((t) => t.type === 'expense' && (t.transfer_to === null || flaggedAccountIds.has(t.transfer_to))).reduce((s, t) => s + t.amount, 0);
 
   const categoryName = (id: string | null) =>
-    categories.find((c) => c.id === id)?.name ?? 'Other';
+    categories.find((c) => c.id === id)?.name ?? 'Lainnya';
 
   const categoryTransactions = monthTx.filter(
     (transaction): transaction is Transaction & { type: 'income' | 'expense' } =>
@@ -193,7 +185,7 @@ export default function Dashboard() {
       color: DONUT_COLORS[index],
     })),
     ...(otherDonutTotal > 0 ? [{
-      name: 'Others',
+      name: 'Lainnya',
       amount: otherDonutTotal,
       pct: donutTotal > 0 ? (otherDonutTotal / donutTotal) * 100 : 0,
       color: DONUT_COLORS[DONUT_COLORS.length - 1],
@@ -258,367 +250,255 @@ export default function Dashboard() {
     { offset: 0, items: [] },
   ).items;
 
-  return (
-    <PageContainer>
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 20 }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-          <div style={{
-            width: 44, height: 44, borderRadius: 14, flexShrink: 0,
-            background: 'linear-gradient(135deg, var(--accent), var(--accent-2))',
-            boxShadow: '0 8px 16px -4px var(--accent)',
-            display: 'flex', alignItems: 'center', justifyContent: 'center',
-            fontSize: 17, fontWeight: 800, color: '#fff',
-          }}>
-            {initial(user?.username ?? 'A')}
-          </div>
-          <div>
-            <p style={{ margin: 0, fontSize: 12, fontWeight: 500, color: 'var(--muted)' }}>
-              Good day,
-            </p>
-            <h1 style={{ margin: 0, fontSize: 18, fontWeight: 800, letterSpacing: '-0.02em', color: 'var(--ink)' }}>
-              {user?.username ?? 'there'}
-            </h1>
-          </div>
-        </div>
+  const activeTopAccounts = accounts.filter(
+    (a) => a.parent_id === null && a.is_active === 1 && a.include_in_total === 1,
+  );
+  const totalAssets = activeTopAccounts
+    .filter((a) => a.type !== 'credit_card' && a.type !== 'loan')
+    .reduce((sum, a) => sum + a.computed_balance, 0);
+  const totalLiabilities = activeTopAccounts.reduce((sum, a) => {
+    if (a.type === 'credit_card') return sum + ((a.credit_limit ?? 0) - a.computed_balance);
+    if (a.type === 'loan') return sum + Math.abs(a.computed_balance);
+    return sum;
+  }, 0);
+  const netWorth = totalAssets - totalLiabilities;
+  const monthNet = income - expense;
+  const todayLabel = now.toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'long' });
+  const cardClass = 'rounded-[var(--radius-card)] border border-line bg-surface p-5 shadow-[var(--shadow-card)]';
+  const iconBtnClass =
+    'relative flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-xl border border-line bg-surface text-muted transition-colors hover:text-ink';
+  const stepBtnClass =
+    'flex h-9 w-9 cursor-pointer items-center justify-center rounded-lg text-muted transition-colors hover:bg-surface-2 hover:text-ink disabled:cursor-not-allowed disabled:opacity-35';
 
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-          <button
-            type="button"
-            onClick={toggle}
-            aria-label="Toggle theme"
-            style={headerIconButtonStyle}
-          >
+  return (
+    <PageContainer wide>
+      <header className="mb-5 flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <p className="text-sm font-medium capitalize text-muted">{todayLabel}</p>
+          <h1 className="text-2xl font-extrabold tracking-tight text-ink">Halo, {user?.username ?? 'kamu'}</h1>
+        </div>
+        <div className="flex items-center gap-2">
+          <div className="flex items-center rounded-xl border border-line bg-surface p-0.5">
+            <button
+              type="button"
+              aria-label="Bulan sebelumnya"
+              onClick={() => canGoOlderMonth && setSelectedMonthKey(availableMonthKeys[effectiveMonthIndex + 1])}
+              disabled={!canGoOlderMonth}
+              className={stepBtnClass}
+            >
+              <ChevronLeftIcon />
+            </button>
+            <span className="min-w-32 text-center text-sm font-bold text-ink">
+              {monthLabel(selectedYear, selectedMonthNumber)}
+            </span>
+            <button
+              type="button"
+              aria-label="Bulan berikutnya"
+              onClick={() => canGoNewerMonth && setSelectedMonthKey(availableMonthKeys[effectiveMonthIndex - 1])}
+              disabled={!canGoNewerMonth}
+              className={stepBtnClass}
+            >
+              <ChevronRightIcon />
+            </button>
+          </div>
+          <button type="button" onClick={toggle} aria-label={theme === 'dark' ? 'Mode terang' : 'Mode gelap'} className={iconBtnClass}>
             {theme === 'dark' ? (
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                 <circle cx="12" cy="12" r="4" />
                 <path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" />
               </svg>
             ) : (
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                 <path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z" />
               </svg>
             )}
           </button>
-
-          <button
-            type="button"
-            onClick={toggleAmounts}
-            aria-label={visible ? 'Hide amounts' : 'Show amounts'}
-            style={headerIconButtonStyle}
-          >
+          <button type="button" onClick={toggleAmounts} aria-label={visible ? 'Sembunyikan nominal' : 'Tampilkan nominal'} className={iconBtnClass}>
             <EyeIcon open={visible} size={20} strokeWidth={1.8} />
           </button>
-
-          <button
-            type="button"
-            onClick={() => navigate('/tracked-items/alerts')}
-            style={{ ...headerIconButtonStyle, position: 'relative' }}
-          >
-            {alertCount > 0 && user?.role !== 'reimbursement' && (
-              <span style={{
-                position: 'absolute',
-                marginTop: -22,
-                marginLeft: 22,
-                minWidth: 18,
-                height: 18,
-                borderRadius: 999,
-                background: 'var(--expense)',
-                color: '#fff',
-                fontSize: 10,
-                fontWeight: 800,
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                padding: '0 5px',
-              }}>
-                {alertCount}
-              </span>
-            )}
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-              <path d="M6 8a6 6 0 1 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/>
-              <path d="M10.3 21a1.9 1.9 0 0 0 3.4 0"/>
-            </svg>
-          </button>
         </div>
-      </div>
+      </header>
 
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: 2, marginBottom: 14 }}>
-        <button
-          type="button"
-          onClick={() => canGoOlderMonth && setSelectedMonthKey(availableMonthKeys[effectiveMonthIndex + 1])}
-          disabled={!canGoOlderMonth}
-          style={{
-            width: 30, height: 30, border: 'none', background: 'transparent', color: 'var(--muted)', display: 'flex',
-            alignItems: 'center', justifyContent: 'center', cursor: canGoOlderMonth ? 'pointer' : 'not-allowed', opacity: canGoOlderMonth ? 1 : 0.35, borderRadius: 8,
-          }}
-        >
-          <ChevronLeftIcon />
-        </button>
-        <span style={{ minWidth: 130, textAlign: 'center', fontSize: 13, fontWeight: 700, color: 'var(--ink)', whiteSpace: 'nowrap' }}>
-          {monthLabel(selectedYear, selectedMonthNumber)}
-        </span>
-        <button
-          type="button"
-          onClick={() => canGoNewerMonth && setSelectedMonthKey(availableMonthKeys[effectiveMonthIndex - 1])}
-          disabled={!canGoNewerMonth}
-          style={{
-            width: 30, height: 30, border: 'none', background: 'transparent', color: 'var(--muted)', display: 'flex',
-            alignItems: 'center', justifyContent: 'center', cursor: canGoNewerMonth ? 'pointer' : 'not-allowed', opacity: canGoNewerMonth ? 1 : 0.35, borderRadius: 8,
-          }}
-        >
-          <ChevronRightIcon />
-        </button>
-      </div>
-
-      {loading && (
-        <p style={{ textAlign: 'center', color: 'var(--muted)', padding: '32px 0' }}>Loading…</p>
-      )}
-      {error && (
-        <p style={{ textAlign: 'center', color: 'var(--expense)', padding: '32px 0' }}>{error}</p>
-      )}
+      {loading && <p className="py-10 text-center text-muted">Memuat…</p>}
+      {error && <p role="alert" className="py-10 text-center text-expense">{error}</p>}
 
       {!loading && !error && (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-          <div style={{
-            background: 'var(--surface)', border: '1px solid var(--line)',
-            borderRadius: 22, padding: 18,
-          }}>
-            <div style={{ display: 'flex', gap: 20 }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                <span style={{
-                  width: 26, height: 26, borderRadius: 8, background: 'var(--income-soft)', color: 'var(--income)',
-                  display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0,
-                }}>
-                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
-                    <path d="M12 19V5M12 5l-7 7M12 5l7 7"/>
-                  </svg>
-                </span>
-                <div>
-                  <div style={{ fontSize: 10.5, fontWeight: 600, color: 'var(--muted)' }}>Income</div>
-                  <div style={{ fontSize: 14, fontWeight: 800, color: 'var(--ink)' }}>{maskAmount(idr.format(income), visible)}</div>
-                </div>
-              </div>
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
+          {alertCount > 0 && user?.role !== 'reimbursement' && (
+            <button
+              type="button"
+              onClick={() => navigate('/tracked-items/alerts')}
+              className="flex cursor-pointer items-center gap-3 rounded-[var(--radius-card)] border border-expense/30 bg-expense-soft px-5 py-3 text-left lg:col-span-12"
+            >
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" className="shrink-0 text-expense" aria-hidden="true">
+                <path d="M6 8a6 6 0 1 1 12 0c0 7 3 9 3 9H3s3-2 3-9" />
+                <path d="M10.3 21a1.9 1.9 0 0 0 3.4 0" />
+              </svg>
+              <span className="flex-1 text-sm font-semibold text-ink">
+                {alertCount} barang pantau perlu diisi ulang
+              </span>
+              <ChevronRightIcon size={16} />
+            </button>
+          )}
 
-              <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                <span style={{
-                  width: 26, height: 26, borderRadius: 8, background: 'var(--expense-soft)', color: 'var(--expense)',
-                  display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0,
-                }}>
-                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
-                    <path d="M12 5v14M12 19l-7-7M12 19l7-7"/>
-                  </svg>
-                </span>
-                <div>
-                  <div style={{ fontSize: 10.5, fontWeight: 600, color: 'var(--muted)' }}>Expenses</div>
-                  <div style={{ fontSize: 14, fontWeight: 800, color: 'var(--ink)' }}>{maskAmount(idr.format(expense), visible)}</div>
-                </div>
+          <section aria-label="Saldo" className="flex flex-col justify-between gap-6 rounded-[var(--radius-card)] bg-brand p-6 text-white shadow-[var(--shadow-card)] lg:col-span-7">
+            <div>
+            <p className="text-sm font-medium text-white/90">Total saldo</p>
+            <p className="mt-1 text-4xl font-extrabold tracking-tight tabular-nums sm:text-5xl">
+              {maskAmount(idr.format(netWorth), visible)}
+            </p>
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <div className="rounded-xl bg-white/15 px-4 py-3">
+                <p className="text-xs font-medium text-white/90">Aset</p>
+                <p className="mt-0.5 text-base font-bold tabular-nums">{maskAmount(idr.format(totalAssets), visible)}</p>
+              </div>
+              <div className="rounded-xl bg-white/15 px-4 py-3">
+                <p className="text-xs font-medium text-white/90">Kewajiban</p>
+                <p className="mt-0.5 text-base font-bold tabular-nums">{maskAmount(idr.format(totalLiabilities), visible)}</p>
               </div>
             </div>
+          </section>
 
-            {chartMonths.length > 0 && (
-              <>
-                <div style={{ position: 'relative', height: 132, marginTop: 20, padding: '0 10px' }}>
-                  {chartMonths.length > 1 && (
-                    <svg
-                      viewBox="0 0 100 100"
-                      preserveAspectRatio="none"
-                      style={{ position: 'absolute', inset: 0, width: '100%', height: '100%' }}
-                    >
-                      <polyline
-                        points={chartLinePoints((m) => m.income)}
-                        fill="none" stroke="var(--income)" strokeWidth="2"
-                        strokeLinejoin="round" strokeLinecap="round" vectorEffect="non-scaling-stroke"
-                      />
-                      <polyline
-                        points={chartLinePoints((m) => m.expense)}
-                        fill="none" stroke="var(--expense)" strokeWidth="2"
-                        strokeLinejoin="round" strokeLinecap="round" vectorEffect="non-scaling-stroke"
-                      />
-                    </svg>
-                  )}
-
-                  <div style={{ display: 'flex', height: '100%', position: 'relative' }}>
-                    {chartMonths.map((m, i) => {
-                      const isSelected = m.month_key === effectiveMonthKey;
-                      const x = chartMonths.length > 1 ? (i / (chartMonths.length - 1)) * 100 : 50;
-                      const incomeIsHigher = m.income >= m.expense;
-                      const xAnchor = i === 0 ? 0 : i === chartMonths.length - 1 ? -100 : -50;
-                      return (
-                        <button
-                          key={m.month_key}
-                          type="button"
-                          onClick={() => setSelectedMonthKey(m.month_key)}
-                          style={{
-                            flex: 1, height: '100%', position: 'relative',
-                            border: 'none', background: 'transparent', cursor: 'pointer', padding: 0,
-                            opacity: isSelected ? 1 : 0.55,
-                          }}
-                        >
-                          <ChartSeriesPoint
-                            x={x} y={chartValueY(m.income)} xAnchor={xAnchor}
-                            anchorAbove={incomeIsHigher} color="var(--income)"
-                            value={m.income} isSelected={isSelected}
-                          />
-                          <ChartSeriesPoint
-                            x={x} y={chartValueY(m.expense)} xAnchor={xAnchor}
-                            anchorAbove={!incomeIsHigher} color="var(--expense)"
-                            value={m.expense} isSelected={isSelected}
-                          />
-                          <span style={{
-                            position: 'absolute', left: `${x}%`, bottom: 0, transform: `translateX(${xAnchor}%)`,
-                            fontSize: 9.5, fontWeight: isSelected ? 800 : 600,
-                            color: isSelected ? 'var(--ink)' : 'var(--muted)', whiteSpace: 'nowrap',
-                          }}>
-                            {chartMonthLabel(m.month_key)}
-                          </span>
-                        </button>
-                      );
-                    })}
-                  </div>
+          <section aria-label="Ringkasan bulan ini" className="grid grid-cols-1 gap-3 sm:grid-cols-3 lg:col-span-5 lg:grid-cols-1">
+            {[
+              { label: 'Pemasukan', value: income, color: 'text-income', soft: 'bg-income-soft', sign: '+', path: 'M12 19V5M12 5l-7 7M12 5l7 7' },
+              { label: 'Pengeluaran', value: expense, color: 'text-expense', soft: 'bg-expense-soft', sign: '−', path: 'M12 5v14M12 19l-7-7M12 19l7-7' },
+              { label: 'Selisih', value: monthNet, color: monthNet >= 0 ? 'text-income' : 'text-expense', soft: 'bg-surface-2', sign: monthNet >= 0 ? '+' : '−', path: 'M5 12h14' },
+            ].map((t) => (
+              <div key={t.label} className={`${cardClass} flex min-w-0 flex-row items-center gap-4 p-4 sm:flex-col sm:items-start sm:justify-between sm:gap-2 lg:flex-row lg:items-center lg:gap-4`}>
+                <span className={`flex h-9 w-9 items-center justify-center rounded-xl ${t.soft} ${t.color}`}>
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                    <path d={t.path} />
+                  </svg>
+                </span>
+                <div className="min-w-0 flex-1">
+                  <p className="text-xs font-medium text-muted">{t.label}</p>
+                  <p className="text-sm font-extrabold tabular-nums text-ink sm:text-base">
+                    {maskAmount(`${t.sign}${idr.format(Math.abs(t.value))}`, visible)}
+                  </p>
                 </div>
+              </div>
+            ))}
+          </section>
 
-                <div style={{ display: 'flex', alignItems: 'center', gap: 16, marginTop: 12 }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                    <span style={{ width: 8, height: 8, borderRadius: 3, background: 'var(--income)' }} />
-                    <span style={{ fontSize: 10.5, fontWeight: 600, color: 'var(--muted)' }}>Income</span>
-                  </div>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                    <span style={{ width: 8, height: 8, borderRadius: 3, background: 'var(--expense)' }} />
-                    <span style={{ fontSize: 10.5, fontWeight: 600, color: 'var(--muted)' }}>Expenses</span>
-                  </div>
+          <section aria-label="Tren" className={`${cardClass} lg:col-span-7`}>
+            <div className="flex items-center justify-between">
+              <h2 className="text-base font-extrabold text-ink">Tren 6 bulan</h2>
+              <div className="flex items-center gap-4 text-xs font-semibold text-muted">
+                <span className="flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-sm bg-income" />Pemasukan</span>
+                <span className="flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-sm bg-expense" />Pengeluaran</span>
+              </div>
+            </div>
+            {chartMonths.length > 0 ? (
+              <div style={{ position: 'relative', height: 200, marginTop: 20, padding: '0 14px' }}>
+                {chartMonths.length > 1 && (
+                  <svg viewBox="0 0 100 100" preserveAspectRatio="none" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%' }} aria-hidden="true">
+                    <polyline points={chartLinePoints((m) => m.income)} fill="none" stroke="var(--income)" strokeWidth="2.5" strokeLinejoin="round" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
+                    <polyline points={chartLinePoints((m) => m.expense)} fill="none" stroke="var(--expense)" strokeWidth="2.5" strokeLinejoin="round" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
+                  </svg>
+                )}
+                <div style={{ display: 'flex', height: '100%', position: 'relative' }}>
+                  {chartMonths.map((m, i) => {
+                    const isSelected = m.month_key === effectiveMonthKey;
+                    const x = chartMonths.length > 1 ? (i / (chartMonths.length - 1)) * 100 : 50;
+                    const incomeIsHigher = m.income >= m.expense;
+                    const xAnchor = i === 0 ? 0 : i === chartMonths.length - 1 ? -100 : -50;
+                    return (
+                      <button
+                        key={m.month_key}
+                        type="button"
+                        aria-label={`Pilih ${chartMonthLabel(m.month_key)}`}
+                        onClick={() => setSelectedMonthKey(m.month_key)}
+                        style={{ flex: 1, height: '100%', position: 'relative', border: 'none', background: 'transparent', cursor: 'pointer', padding: 0, opacity: isSelected ? 1 : 0.6 }}
+                      >
+                        <ChartSeriesPoint x={x} y={chartValueY(m.income)} xAnchor={xAnchor} anchorAbove={incomeIsHigher} color="var(--income)" value={m.income} isSelected={isSelected} />
+                        <ChartSeriesPoint x={x} y={chartValueY(m.expense)} xAnchor={xAnchor} anchorAbove={!incomeIsHigher} color="var(--expense)" value={m.expense} isSelected={isSelected} />
+                        <span style={{ position: 'absolute', left: `${x}%`, bottom: 0, transform: `translateX(${xAnchor}%)`, fontSize: 11, fontWeight: isSelected ? 800 : 600, color: isSelected ? 'var(--ink)' : 'var(--muted)', whiteSpace: 'nowrap' }}>
+                          {chartMonthLabel(m.month_key)}
+                        </span>
+                      </button>
+                    );
+                  })}
                 </div>
-              </>
+              </div>
+            ) : (
+              <p className="py-10 text-center text-sm text-muted">Belum ada data bulanan. Catat transaksi pertamamu.</p>
             )}
-          </div>
+          </section>
 
           {(donutCategories.length > 0 || (categoryTab === 'expense' && (totalBudget > 0 || expense > 0))) && (
-            <div style={{
-              background: 'var(--surface)', border: '1px solid var(--line)',
-              borderRadius: 22, padding: 18,
-            }}>
-              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                <span style={{ fontSize: 15, fontWeight: 800, color: 'var(--ink)' }}>{donutTitle}</span>
-                <span style={{
-                  fontSize: 11.5, fontWeight: 700, color: 'var(--accent)',
-                  background: 'color-mix(in srgb, var(--accent) 10%, transparent)',
-                  padding: '4px 10px',
-                  borderRadius: 999,
-                }}>
-                  {monthLabel(selectedYear, selectedMonthNumber)}
-                </span>
+            <section aria-label={donutTitle} className={`${cardClass} lg:col-span-5`}>
+              <div className="flex items-center justify-between">
+                <h2 className="text-base font-extrabold text-ink">{categoryTab === 'income' ? 'Pemasukan per kategori' : 'Pengeluaran per kategori'}</h2>
               </div>
 
               {donutCategories.length > 0 && (
-                <div style={{ display: 'flex', alignItems: 'center', gap: 18, marginTop: 16 }}>
-                <div style={{ position: 'relative', width: 104, height: 104, flexShrink: 0 }}>
-                  <svg viewBox="0 0 36 36" style={{ width: 104, height: 104 }}>
-                    <circle cx="18" cy="18" r="15.915" fill="none" stroke="var(--line)" strokeWidth="4"/>
-                    {segments.map((s, i) => (
-                      <circle
-                        key={i}
-                        cx="18" cy="18" r="15.915"
-                        fill="none"
-                        stroke={s.color}
-                        strokeWidth="4.4"
-                        strokeDasharray={s.dash}
-                        strokeDashoffset={s.offset}
-                      />
-                    ))}
-                  </svg>
-                  <div style={{
-                    position: 'absolute', inset: 0,
-                    display: 'flex', flexDirection: 'column',
-                    alignItems: 'center', justifyContent: 'center',
-                  }}>
-                    <span style={{ fontSize: 9.5, fontWeight: 600, color: 'var(--muted)' }}>
-                      {categoryTab === 'income' ? 'Received' : 'Spent'}
-                    </span>
-                    <span style={{ fontSize: 13.5, fontWeight: 800, color: 'var(--ink)' }}>
-                      {maskAmount(shortCurrency(donutTotal), visible)}
-                    </span>
-                  </div>
-                </div>
-
-                <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: 9 }}>
-                  {donutCategories.map((cat) => (
-                    <div key={cat.name} style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 12.5 }}>
-                      <span style={{ width: 9, height: 9, borderRadius: 3, background: cat.color, flexShrink: 0 }}/>
-                      <span style={{ flex: 1, fontWeight: 600, color: 'var(--ink)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                        {cat.name}
-                      </span>
-                      <span style={{ fontWeight: 700, color: 'var(--muted)' }}>{Math.round(cat.pct)}%</span>
+                <div className="mt-4 flex items-center gap-5">
+                  <div className="relative h-32 w-32 shrink-0">
+                    <svg viewBox="0 0 36 36" className="h-32 w-32" aria-hidden="true">
+                      <circle cx="18" cy="18" r="15.915" fill="none" stroke="var(--line)" strokeWidth="4" />
+                      {segments.map((sg, idx) => (
+                        <circle key={idx} cx="18" cy="18" r="15.915" fill="none" stroke={sg.color} strokeWidth="4.4" strokeDasharray={sg.dash} strokeDashoffset={sg.offset} />
+                      ))}
+                    </svg>
+                    <div className="absolute inset-0 flex flex-col items-center justify-center">
+                      <span className="text-xs font-medium text-muted">{categoryTab === 'income' ? 'Diterima' : 'Terpakai'}</span>
+                      <span className="text-sm font-extrabold tabular-nums text-ink">{maskAmount(shortCurrency(donutTotal), visible)}</span>
                     </div>
-                  ))}
-                </div>
+                  </div>
+                  <ul className="flex flex-1 flex-col gap-2.5">
+                    {donutCategories.map((cat) => (
+                      <li key={cat.name} className="flex items-center gap-2 text-sm">
+                        <span className="h-2.5 w-2.5 shrink-0 rounded-sm" style={{ background: cat.color }} />
+                        <span className="flex-1 truncate font-semibold text-ink">{cat.name}</span>
+                        <span className="font-bold tabular-nums text-muted">{Math.round(cat.pct)}%</span>
+                      </li>
+                    ))}
+                  </ul>
                 </div>
               )}
 
               {categoryTab === 'expense' && (
-                <div style={{ marginTop: 16 }}>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11.5, marginBottom: 6, gap: 12 }}>
-                    <span style={{ color: 'var(--muted)', fontWeight: 600 }}>Monthly budget</span>
-                    <span style={{ color: 'var(--ink)', fontWeight: 700 }}>
-                      {totalBudget > 0 ? `${shortCurrency(expense)} / ${shortCurrency(totalBudget)}` : `${shortCurrency(expense)} / 0`}
+                <div className="mt-5 border-t border-line pt-4">
+                  <div className="mb-2 flex justify-between gap-3 text-sm">
+                    <span className="font-semibold text-muted">Anggaran bulanan</span>
+                    <span className="font-bold tabular-nums text-ink">
+                      {totalBudget > 0 ? `${shortCurrency(expense)} / ${shortCurrency(totalBudget)}` : `${shortCurrency(expense)} / belum diatur`}
                     </span>
                   </div>
-                  <div style={{ height: 8, borderRadius: 999, background: 'var(--line)', overflow: 'hidden' }}>
-                    <div style={{
-                      width: `${budgetUsagePct}%`,
-                      height: '100%',
-                      borderRadius: 999,
-                      background: budgetDelta >= 0
-                        ? 'linear-gradient(90deg, var(--accent), var(--accent-2))'
-                        : 'linear-gradient(90deg, var(--expense), #f97316)',
-                    }} />
+                  <div role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(budgetUsagePct)} aria-label="Pemakaian anggaran" className="h-2.5 overflow-hidden rounded-full bg-surface-2">
+                    <div className="h-full rounded-full" style={{ width: `${budgetUsagePct}%`, background: budgetDelta >= 0 ? 'var(--accent)' : 'var(--expense)' }} />
                   </div>
                 </div>
               )}
-            </div>
+            </section>
           )}
 
           {categorySummaries.length > 0 && (
-            <div style={{
-              background: 'var(--surface)', border: '1px solid var(--line)',
-              borderRadius: 22, padding: 18,
-            }}>
-              <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: 12 }}>
-                <div style={{
-                  display: 'inline-flex',
-                  background: 'var(--surface-2)',
-                  border: '1px solid var(--line)',
-                  borderRadius: 999,
-                  padding: 3,
-                  gap: 3,
-                }}>
-                  {(['income', 'expense'] as const).map((tab) => {
+            <section aria-label="Kategori" className={`${cardClass} lg:col-span-12`}>
+              <div className="mb-4 flex items-center justify-between gap-3">
+                <h2 className="text-base font-extrabold text-ink">Kategori bulan ini</h2>
+                <div role="tablist" className="inline-flex gap-1 rounded-full border border-line bg-surface-2 p-1">
+                  {(['expense', 'income'] as const).map((tab) => {
                     const active = categoryTab === tab;
                     return (
                       <button
                         key={tab}
                         type="button"
+                        role="tab"
+                        aria-selected={active}
                         onClick={() => setCategoryTab(tab)}
-                        style={{
-                          border: 'none',
-                          background: active ? 'var(--accent)' : 'transparent',
-                          color: active ? '#fff' : 'var(--muted)',
-                          borderRadius: 999,
-                          padding: '0 16px',
-                          minHeight: 40,
-                          fontSize: 12,
-                          fontWeight: 700,
-                          fontFamily: 'inherit',
-                          textTransform: 'capitalize',
-                          cursor: 'pointer',
-                        }}
+                        className={`min-h-9 cursor-pointer rounded-full px-4 text-sm font-bold transition-colors ${active ? 'bg-brand text-white' : 'text-muted hover:text-ink'}`}
                       >
-                        {tab}
+                        {tab === 'expense' ? 'Pengeluaran' : 'Pemasukan'}
                       </button>
                     );
                   })}
                 </div>
               </div>
 
-              <div style={{ display: 'grid', gap: 8 }}>
+              <div className="grid gap-2 md:grid-cols-2">
                 {visibleCategorySummaries.map((group) => {
                   const visual = categoryVisual(group.name);
                   const clickable = group.id !== null;
@@ -629,66 +509,52 @@ export default function Dashboard() {
                     ? (overBudget ? 'var(--expense)' : 'var(--income)')
                     : group.type === 'income' ? 'var(--income)' : 'var(--expense)';
                   const barPct = hasBudget ? Math.min((group.total / categoryBudget) * 100, 100) : 0;
-                  return (
-                    <div
-                      key={group.key}
-                      onClick={clickable ? () => navigate(`/categories/${group.id}/transactions`) : undefined}
-                      style={{
-                        display: 'flex',
-                        flexDirection: 'column',
-                        gap: 6,
-                        border: '1px solid var(--line)',
-                        borderRadius: 15,
-                        background: 'var(--surface-2)',
-                        padding: '9px 11px',
-                        cursor: clickable ? 'pointer' : 'default',
-                      }}
-                    >
-                      <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                        <span style={{
-                          width: 28, height: 28, borderRadius: 9, flexShrink: 0,
-                          background: visual.soft, color: visual.color,
-                          display: 'flex', alignItems: 'center', justifyContent: 'center',
-                          fontSize: 11.5, fontWeight: 800,
-                        }}>
+                  const body = (
+                    <>
+                      <div className="flex items-center gap-3">
+                        <span
+                          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-sm font-extrabold"
+                          style={{ background: visual.soft, color: visual.color }}
+                        >
                           {group.name.trim()[0]?.toUpperCase() ?? 'T'}
                         </span>
-                        <div style={{ flex: 1, minWidth: 0 }}>
-                          <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--ink)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                            {group.name}
-                          </div>
+                        <div className="min-w-0 flex-1 text-left">
+                          <div className="truncate text-sm font-bold text-ink">{group.name}</div>
                           {hasBudget && (
-                            <div style={{ fontSize: 10, fontWeight: 600, color: 'var(--muted)' }}>
-                              of {shortCurrency(categoryBudget)} budget
-                            </div>
+                            <div className="text-xs font-medium text-muted">dari anggaran {shortCurrency(categoryBudget)}</div>
                           )}
                         </div>
-                        <span style={{ fontSize: 12.5, fontWeight: 800, color: barColor, whiteSpace: 'nowrap', flexShrink: 0 }}>
+                        <span className="shrink-0 text-sm font-extrabold tabular-nums" style={{ color: barColor }}>
                           {group.type === 'income' ? '+' : '−'}{idr.format(group.total)}
                         </span>
-                        {clickable && (
-                          <span style={{ color: 'var(--muted)', display: 'flex', flexShrink: 0 }}>
-                            <ChevronRightIcon size={14} />
-                          </span>
-                        )}
+                        {clickable && <span className="flex shrink-0 text-muted"><ChevronRightIcon size={14} /></span>}
                       </div>
-                      <div style={{ marginLeft: 38, height: 4, borderRadius: 999, background: 'var(--line)', overflow: 'hidden' }}>
-                        <div style={{ width: `${barPct}%`, height: '100%', borderRadius: 999, background: barColor, opacity: 0.75 }} />
-                      </div>
-                    </div>
+                      {hasBudget && (
+                        <div className="ml-12 mt-2 h-1.5 overflow-hidden rounded-full bg-line">
+                          <div className="h-full rounded-full" style={{ width: `${barPct}%`, background: barColor, opacity: 0.8 }} />
+                        </div>
+                      )}
+                    </>
+                  );
+                  const rowClass = 'w-full rounded-2xl border border-line bg-surface-2 px-3.5 py-3 text-left';
+                  return clickable ? (
+                    <button key={group.key} type="button" onClick={() => navigate(`/categories/${group.id}/transactions`)} className={`${rowClass} cursor-pointer transition-colors hover:border-accent`}>
+                      {body}
+                    </button>
+                  ) : (
+                    <div key={group.key} className={rowClass}>{body}</div>
                   );
                 })}
                 {visibleCategorySummaries.length === 0 && (
-                  <p style={{ margin: 0, padding: '12px 2px 2px', textAlign: 'center', color: 'var(--muted)', fontSize: 13.5 }}>
-                    No {categoryTab} categories this month.
+                  <p className="col-span-full py-3 text-center text-sm text-muted">
+                    Belum ada {categoryTab === 'income' ? 'pemasukan' : 'pengeluaran'} bulan ini.
                   </p>
                 )}
               </div>
-            </div>
+            </section>
           )}
         </div>
       )}
-
     </PageContainer>
   );
 }

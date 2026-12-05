@@ -2,113 +2,66 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import PageContainer from '../../components/PageContainer';
 import PageHeader from '../../components/PageHeader';
+import { ChevronRightIcon } from '../../components/compactIcons';
 import { ApiError, apiFetch } from '../../lib/api';
 import { categoryVisual, initial } from '../../lib/categories';
+import { daysLabel, daysLeft, formatRunOutDate } from '../../lib/trackedItems';
 import type { TrackedItem } from '../../lib/types';
 
-function CollectionIcon() {
-  return (
-    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-      <rect x="4" y="5" width="16" height="4" rx="1.5" />
-      <rect x="4" y="10" width="16" height="4" rx="1.5" />
-      <rect x="4" y="15" width="16" height="4" rx="1.5" />
-    </svg>
-  );
+type Urgency = 'habis' | 'segera' | 'mendatang';
+
+const URGENCY_META: Record<Urgency, { title: string; hint: string; badge: string }> = {
+  habis: { title: 'Sudah habis atau hari ini', hint: 'Isi ulang sekarang', badge: 'bg-expense-soft text-expense' },
+  segera: { title: 'Segera habis', hint: 'Dalam 7 hari', badge: 'bg-warn-soft text-warn' },
+  mendatang: { title: 'Mendatang', hint: 'Lebih dari 7 hari', badge: 'bg-surface-2 text-muted' },
+};
+
+function urgencyOf(days: number | null): Urgency {
+  if (days === null) return 'mendatang';
+  if (days <= 0) return 'habis';
+  if (days <= 7) return 'segera';
+  return 'mendatang';
 }
 
-function dateKey(unix: number | null | undefined) {
-  if (!unix) return 'unknown';
-  const date = new Date(unix * 1000);
-  return `${date.getFullYear()}-${date.getMonth()}-${date.getDate()}`;
-}
+const numberFmt = new Intl.NumberFormat('id-ID', { maximumFractionDigits: 1 });
 
-function formatExactDate(unix: number | null | undefined) {
-  if (!unix) return 'Unknown';
-  return new Date(unix * 1000).toLocaleDateString('id-ID', {
-    day: '2-digit',
-    month: 'short',
-    year: 'numeric',
-  });
-}
-
-function groupByRunOutDate(items: TrackedItem[]) {
-  const groups: { key: string; date: number | null; items: TrackedItem[] }[] = [];
-  const sortedItems = [...items].sort((left, right) => {
-    const leftDate = left.estimated_run_out_at ?? Number.MAX_SAFE_INTEGER;
-    const rightDate = right.estimated_run_out_at ?? Number.MAX_SAFE_INTEGER;
-    if (leftDate !== rightDate) return leftDate - rightDate;
-    return left.name.localeCompare(right.name, undefined, { sensitivity: 'base' });
-  });
-
-  for (const item of sortedItems) {
-    const key = dateKey(item.estimated_run_out_at);
-    const last = groups[groups.length - 1];
-    if (last && last.key === key) {
-      last.items.push(item);
-    } else {
-      groups.push({ key, date: item.estimated_run_out_at ?? null, items: [item] });
-    }
-  }
-  return groups;
-}
-
-function AlertRow({ item }: { item: TrackedItem }) {
+function AlertCard({ item, days }: { item: TrackedItem; days: number | null }) {
   const visual = categoryVisual(item.name);
-  const transactionHref = `/transactions/new?category_id=${encodeURIComponent(item.category_id)}&tracked_item_id=${encodeURIComponent(item.id)}`;
+  const meta = URGENCY_META[urgencyOf(days)];
+  const href = `/transactions/new?category_id=${encodeURIComponent(item.category_id)}&tracked_item_id=${encodeURIComponent(item.id)}`;
 
   return (
     <Link
-      to={transactionHref}
-      style={{
-        display: 'flex',
-        alignItems: 'flex-start',
-        gap: 11,
-        padding: '11px 16px',
-        borderBottom: '1px solid var(--line)',
-        textDecoration: 'none',
-      }}
+      to={href}
+      className="flex items-center gap-3 rounded-2xl border border-line bg-surface p-4 shadow-[var(--shadow-card)] transition-colors hover:border-accent"
     >
       <span
-        style={{
-          width: 38,
-          height: 38,
-          borderRadius: 11,
-          flexShrink: 0,
-          background: visual.soft,
-          color: visual.color,
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          fontSize: 15,
-          fontWeight: 700,
-        }}
+        className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-base font-extrabold"
+        style={{ background: visual.soft, color: visual.color }}
       >
         {initial(item.name)}
       </span>
 
-      <div style={{ flex: 1, minWidth: 0 }}>
-        <div
-          style={{
-            fontSize: 13,
-            fontWeight: 700,
-            color: 'var(--ink)',
-            overflow: 'hidden',
-            textOverflow: 'ellipsis',
-            whiteSpace: 'nowrap',
-          }}
-        >
-          {item.name}
+      <div className="min-w-0 flex-1">
+        <div className="truncate text-sm font-bold text-ink">{item.name}</div>
+        <div className="truncate text-xs font-medium text-muted">
+          {item.category_name} · {item.unit}
         </div>
-        <div style={{ fontSize: 10.5, fontWeight: 600, color: 'var(--muted)' }}>
-          {item.category_name} - {item.unit}
+        {item.avg_daily_usage ? (
+          <div className="text-xs font-medium text-muted">
+            Pemakaian ±{numberFmt.format(item.avg_daily_usage)} {item.unit} per hari
+          </div>
+        ) : null}
+        <div className="mt-2 flex flex-wrap items-center gap-2">
+          <span className={`rounded-full px-2.5 py-1 text-xs font-bold ${meta.badge}`}>{daysLabel(days)}</span>
+          <span className="text-xs font-medium text-muted">{formatRunOutDate(item.estimated_run_out_at)}</span>
         </div>
       </div>
 
-      <div style={{ textAlign: 'right', flexShrink: 0 }}>
-        <div style={{ fontSize: 13, fontWeight: 800, color: 'var(--expense)' }}>
-          {formatExactDate(item.estimated_run_out_at)}
-        </div>
-      </div>
+      <span className="flex shrink-0 items-center gap-1 text-sm font-bold text-accent">
+        <span className="hidden sm:inline">Isi ulang</span>
+        <ChevronRightIcon size={16} />
+      </span>
     </Link>
   );
 }
@@ -117,6 +70,7 @@ export default function TrackedItemAlerts() {
   const [items, setItems] = useState<TrackedItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [nowSec] = useState(() => Math.floor(Date.now() / 1000));
 
   useEffect(() => {
     let cancelled = false;
@@ -125,91 +79,83 @@ export default function TrackedItemAlerts() {
         if (!cancelled) setItems(rows);
       })
       .catch((err) => {
-        if (!cancelled) setError(err instanceof ApiError ? err.message : 'Failed to load alerts');
+        if (!cancelled) setError(err instanceof ApiError ? err.message : 'Gagal memuat peringatan stok');
       })
       .finally(() => {
         if (!cancelled) setLoading(false);
       });
-
     return () => {
       cancelled = true;
     };
   }, []);
 
-  const groups = groupByRunOutDate(items);
+  const rows = items
+    .map((item) => ({ item, days: daysLeft(item, nowSec) }))
+    .sort((a, b) => (a.days ?? Number.MAX_SAFE_INTEGER) - (b.days ?? Number.MAX_SAFE_INTEGER)
+      || a.item.name.localeCompare(b.item.name, 'id', { sensitivity: 'base' }));
+
+  const sections = (['habis', 'segera', 'mendatang'] as Urgency[])
+    .map((key) => ({ key, ...URGENCY_META[key], rows: rows.filter((r) => urgencyOf(r.days) === key) }))
+    .filter((s) => s.rows.length > 0);
+
+  const urgentCount = rows.filter((r) => urgencyOf(r.days) !== 'mendatang').length;
 
   return (
-    <PageContainer>
+    <PageContainer wide>
       <PageHeader
-        title="Stock Alerts"
+        title="Peringatan Stok"
         backTo="/dashboard"
         actions={(
-        <Link
-          to="/config/tracked-items"
-          aria-label="Open tracked items"
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            width: 40,
-            height: 40,
-            borderRadius: 13,
-            background: 'linear-gradient(135deg, var(--accent), var(--accent-2))',
-            color: '#fff',
-            boxShadow: '0 8px 16px -6px var(--accent)',
-            textDecoration: 'none',
-          }}
-        >
-          <CollectionIcon />
-        </Link>
+          <Link
+            to="/config/tracked-items"
+            className="flex min-h-11 items-center rounded-xl bg-brand px-4 text-sm font-bold text-white transition-opacity hover:opacity-90"
+          >
+            Kelola barang
+          </Link>
         )}
       />
 
-      {loading && <p style={{ textAlign: 'center', color: 'var(--muted)', padding: '32px 0' }}>Loading…</p>}
-      {error && <p style={{ textAlign: 'center', color: 'var(--expense)', padding: '32px 0' }}>{error}</p>}
+      {loading && <p className="py-10 text-center text-muted">Memuat…</p>}
+      {error && <p role="alert" className="py-10 text-center text-expense">{error}</p>}
 
-      {!loading && !error && (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
-          {groups.map((group) => (
-            <section key={group.key}>
-              <div
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: 7,
-                  padding: '11px 16px 9px',
-                  background: 'var(--surface-2)',
-                  borderBottom: '1px solid var(--line)',
-                }}
-              >
-                <span style={{ fontSize: 22, fontWeight: 800, color: 'var(--ink)', lineHeight: 1, minWidth: 30 }}>
-                  {group.date ? String(new Date(group.date * 1000).getDate()).padStart(2, '0') : '--'}
-                </span>
-                <span style={{ fontSize: 9.5, fontWeight: 700, background: 'var(--accent)', color: '#fff', padding: '2px 6px', borderRadius: 5, flexShrink: 0 }}>
-                  {group.date ? new Date(group.date * 1000).toLocaleString('en', { weekday: 'short' }) : 'N/A'}
-                </span>
-                <span style={{ fontSize: 11, color: 'var(--muted)', fontWeight: 600, flex: 1 }}>
-                  {group.date
-                    ? `${String(new Date(group.date * 1000).getMonth() + 1).padStart(2, '0')}.${new Date(group.date * 1000).getFullYear()}`
-                    : 'Unknown'}
-                </span>
-                <span style={{ fontSize: 11, fontWeight: 700, color: 'var(--expense)', whiteSpace: 'nowrap' }}>
-                  {group.items.length} alert{group.items.length > 1 ? 's' : ''}
-                </span>
+      {!loading && !error && items.length === 0 && (
+        <div className="mx-auto max-w-md rounded-[var(--radius-card)] border border-line bg-surface p-8 text-center shadow-[var(--shadow-card)]">
+          <h2 className="text-lg font-extrabold text-ink">Semua stok aman</h2>
+          <p className="mt-2 text-sm text-muted">
+            Belum ada barang yang perlu diisi ulang. Tambahkan barang pantau agar kamu diingatkan sebelum habis.
+          </p>
+          <Link to="/config/tracked-items" className="mt-5 inline-flex min-h-11 items-center rounded-xl bg-brand px-5 text-sm font-bold text-white transition-opacity hover:opacity-90">
+            Buka barang pantau
+          </Link>
+        </div>
+      )}
+
+      {!loading && !error && items.length > 0 && (
+        <div className="flex flex-col gap-6">
+          <section aria-label="Ringkasan" className="grid grid-cols-2 gap-3 sm:max-w-md">
+            <div className="rounded-2xl border border-line bg-surface p-4 shadow-[var(--shadow-card)]">
+              <p className="text-xs font-medium text-muted">Perlu diisi ulang</p>
+              <p className="text-2xl font-extrabold tabular-nums text-ink">{items.length}</p>
+            </div>
+            <div className="rounded-2xl border border-line bg-surface p-4 shadow-[var(--shadow-card)]">
+              <p className="text-xs font-medium text-muted">Mendesak (≤ 7 hari)</p>
+              <p className={`text-2xl font-extrabold tabular-nums ${urgentCount > 0 ? 'text-expense' : 'text-ink'}`}>{urgentCount}</p>
+            </div>
+          </section>
+
+          {sections.map((section) => (
+            <section key={section.key} aria-label={section.title}>
+              <div className="mb-3 flex items-baseline gap-2">
+                <h2 className="text-base font-extrabold text-ink">{section.title}</h2>
+                <span className="text-sm font-medium text-muted">{section.hint} · {section.rows.length}</span>
               </div>
-              <div>
-                {group.items.map((item) => (
-                  <AlertRow key={item.id} item={item} />
+              <div className="grid gap-3 md:grid-cols-2">
+                {section.rows.map((r) => (
+                  <AlertCard key={r.item.id} item={r.item} days={r.days} />
                 ))}
               </div>
             </section>
           ))}
-
-          {items.length === 0 && (
-            <p style={{ textAlign: 'center', color: 'var(--muted)', padding: '32px 0' }}>
-              No upcoming stock alerts.
-            </p>
-          )}
         </div>
       )}
     </PageContainer>

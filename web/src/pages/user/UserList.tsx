@@ -2,18 +2,12 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import PageContainer from '../../components/PageContainer';
 import PageHeader from '../../components/PageHeader';
-import { PlusIcon } from '../../components/icons';
+import { ChevronRightIcon } from '../../components/compactIcons';
+import { LinkButton } from '../../components/Button';
 import { ApiError, apiFetch } from '../../lib/api';
 import type { User } from '../../lib/types';
 
-function Chevron({ size = 16 }: { size?: number }) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor"
-      strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-      <path d="M9 6l6 6-6 6" />
-    </svg>
-  );
-}
+const ROLE_LABEL: Record<string, string> = { admin: 'Admin', user: 'Pengguna', reimbursement: 'Reimbursement' };
 
 export default function UserList() {
   const [users, setUsers] = useState<User[]>([]);
@@ -28,7 +22,7 @@ export default function UserList() {
         if (!cancelled) setUsers(list);
       })
       .catch((err) => {
-        if (!cancelled) setError(err instanceof ApiError ? err.message : 'Failed to load users');
+        if (!cancelled) setError(err instanceof ApiError ? err.message : 'Gagal memuat pengguna');
       })
       .finally(() => {
         if (!cancelled) setLoading(false);
@@ -42,140 +36,58 @@ export default function UserList() {
   const sortedUsers = [...users].sort((left, right) => {
     if (left.is_active !== right.is_active) return right.is_active - left.is_active;
     if (left.role !== right.role) return left.role === 'admin' ? -1 : 1;
-    return left.username.localeCompare(right.username);
+    return left.username.localeCompare(right.username, 'id');
   });
 
   return (
-    <PageContainer>
+    <PageContainer wide>
       <PageHeader
-        title="Users"
+        title="Pengguna"
         backTo="/config"
-        info="Manage app access and roles."
-        actions={(
-          <Link
-            to="/config/users/new"
-            aria-label="Add user"
-            style={{
-              display: 'flex', alignItems: 'center', justifyContent: 'center',
-              width: 40, height: 40, borderRadius: 13,
-              background: 'linear-gradient(135deg, var(--accent), var(--accent-2))',
-              color: '#fff', boxShadow: '0 8px 16px -6px var(--accent)',
-            }}
-          >
-            <PlusIcon className="h-5 w-5" />
-          </Link>
-        )}
+        info="Kelola akses aplikasi dan peran pengguna."
+        actions={<LinkButton to="/config/users/new">Tambah pengguna</LinkButton>}
       />
 
-      {loading && <p style={{ textAlign: 'center', color: 'var(--muted)', padding: '32px 0' }}>Loading…</p>}
-      {error && <p style={{ textAlign: 'center', color: 'var(--expense)', padding: '32px 0' }}>{error}</p>}
+      {loading && <p className="py-10 text-center text-muted">Memuat…</p>}
+      {error && <p role="alert" className="py-10 text-center text-expense">{error}</p>}
 
-      {!loading && !error && (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-          {sortedUsers.map((user) => (
-            <Link
-              key={user.id}
-              to={`/config/users/${user.id}/edit`}
-              style={{
-                display: 'flex', alignItems: 'center', gap: 12,
-                padding: '14px 16px',
-                borderRadius: 20,
-                border: '1px solid var(--line)',
-                background: 'var(--surface)',
-                boxShadow: '0 2px 12px rgba(0,0,0,.04)',
-                textDecoration: 'none',
-              }}
-            >
-              <span
-                style={{
-                  width: 44,
-                  height: 44,
-                  borderRadius: 13,
-                  flexShrink: 0,
-                  background: user.role === 'admin'
-                    ? 'color-mix(in srgb, var(--accent) 14%, transparent)'
-                    : 'var(--surface-2)',
-                  color: user.role === 'admin' ? 'var(--accent)' : 'var(--muted)',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  fontSize: 15,
-                  fontWeight: 800,
-                  textTransform: 'uppercase',
-                }}
+      {!loading && !error && sortedUsers.length === 0 && (
+        <div className="mx-auto max-w-md rounded-[var(--radius-card)] border border-line bg-surface p-8 text-center shadow-[var(--shadow-card)]">
+          <h2 className="text-lg font-extrabold text-ink">Belum ada pengguna</h2>
+          <p className="mt-2 text-sm text-muted">Tambahkan pengguna agar orang lain bisa masuk ke aplikasi.</p>
+          <LinkButton to="/config/users/new" className="mt-5">Tambah pengguna</LinkButton>
+        </div>
+      )}
+
+      {!loading && !error && sortedUsers.length > 0 && (
+        <div className="grid gap-3 md:grid-cols-2">
+          {sortedUsers.map((user) => {
+            const isAdmin = user.role === 'admin';
+            return (
+              <Link
+                key={user.id}
+                to={`/config/users/${user.id}/edit`}
+                className="flex items-center gap-3 rounded-2xl border border-line bg-surface p-4 shadow-[var(--shadow-card)] transition-colors hover:border-accent"
               >
-                {user.username.slice(0, 1)}
-              </span>
-
-              <div style={{ flex: 1, minWidth: 0 }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-                  <span
-                    style={{
-                      fontSize: 15,
-                      fontWeight: 700,
-                      color: 'var(--ink)',
-                      overflow: 'hidden',
-                      textOverflow: 'ellipsis',
-                      whiteSpace: 'nowrap',
-                    }}
-                  >
-                    {user.username}
-                  </span>
-                  <span
-                    style={{
-                      fontSize: 10.5,
-                      fontWeight: 700,
-                      color: user.role === 'admin' ? 'var(--accent)' : 'var(--muted)',
-                      background: user.role === 'admin'
-                        ? 'color-mix(in srgb, var(--accent) 10%, transparent)'
-                        : 'var(--line)',
-                      padding: '2px 7px',
-                      borderRadius: 999,
-                      textTransform: 'uppercase',
-                    }}
-                  >
-                    {user.role}
-                  </span>
-                  {user.is_active === 0 && (
-                    <span
-                      style={{
-                        fontSize: 10.5,
-                        fontWeight: 700,
-                        color: 'var(--expense)',
-                        background: 'var(--expense-soft)',
-                        padding: '2px 7px',
-                        borderRadius: 999,
-                      }}
-                    >
-                      Inactive
+                <span className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-base font-extrabold uppercase ${isAdmin ? 'bg-brand text-white' : 'bg-surface-2 text-muted'}`}>
+                  {user.username.slice(0, 1)}
+                </span>
+                <div className="min-w-0 flex-1">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="truncate text-sm font-bold text-ink">{user.username}</span>
+                    <span className="rounded-full bg-surface-2 px-2 py-0.5 text-xs font-bold text-muted">
+                      {ROLE_LABEL[user.role] ?? user.role}
                     </span>
-                  )}
+                    {user.is_active === 0 && (
+                      <span className="rounded-full bg-expense-soft px-2 py-0.5 text-xs font-bold text-expense">Nonaktif</span>
+                    )}
+                  </div>
+                  <p className="truncate text-xs font-medium text-muted">{user.email}</p>
                 </div>
-                <p
-                  style={{
-                    margin: '4px 0 0',
-                    fontSize: 12.5,
-                    color: 'var(--muted)',
-                    overflow: 'hidden',
-                    textOverflow: 'ellipsis',
-                    whiteSpace: 'nowrap',
-                  }}
-                >
-                  {user.email}
-                </p>
-              </div>
-
-              <span style={{ color: 'var(--muted)', flexShrink: 0 }}>
-                <Chevron />
-              </span>
-            </Link>
-          ))}
-
-          {sortedUsers.length === 0 && (
-            <p style={{ textAlign: 'center', color: 'var(--muted)', padding: '32px 0' }}>
-              No users yet.
-            </p>
-          )}
+                <span className="flex shrink-0 text-muted"><ChevronRightIcon size={16} /></span>
+              </Link>
+            );
+          })}
         </div>
       )}
     </PageContainer>

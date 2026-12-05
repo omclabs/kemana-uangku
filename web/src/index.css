@@ -9,35 +9,47 @@
    Edit colors here once; every screen updates.
 -----------------------------------------------------------------*/
 :root {
-  --canvas:      #ECE8E0;   /* app shell / behind content */
-  --bg:          #F5F2EC;   /* page background (warm off-white) */
-  --surface:     #ffffff;   /* cards */
-  --surface-2:   #FAF7F1;   /* inset / segmented backgrounds */
-  --ink:         #2B2733;   /* primary text */
-  --muted:       #8A8597;   /* secondary text */
-  --line:        #ECE7DE;   /* hairlines / card borders */
-  --accent:      #5B43E8;   /* brand indigo */
-  --accent-2:    #7B61F0;   /* gradient stop */
-  --income:      #1FA971;
-  --income-soft: rgba(31,169,113,.12);
-  --expense:     #E5544B;
-  --expense-soft:rgba(229,84,75,.12);
+  --canvas:      #E6EDE8;   /* behind the shell */
+  --bg:          #F2F7F4;   /* page background */
+  --surface:     #FFFFFF;   /* cards */
+  --surface-2:   #E8F0EB;   /* inset / segmented backgrounds */
+  --ink:         #23332B;   /* primary text, deep green-grey (13:1) */
+  --muted:       #566A5F;   /* secondary text (5.8:1 on white) */
+  --line:        #D8E3DC;   /* hairlines / card borders */
+  --accent:      #3A7560;   /* sage: text, icons, links (5.4:1) */
+  --accent-2:    #8DB8A2;   /* soft sage highlight */
+  --brand:       #3A7560;   /* fills that carry white text (5.4:1) */
+  --brand-2:     #2F5E4C;
+  --income:      #1F7A4D;
+  --income-soft: rgba(111,203,162,.22);
+  --expense:     #B3434E;
+  --expense-soft:rgba(238,143,160,.22);
+  --warn:        #8A5A00;   /* amber text on --warn-soft (5.3:1) */
+  --warn-soft:   rgba(242,196,109,.28);
+  --radius-card: 20px;
+  --radius-ctl:  14px;
+  --shadow-card: 0 1px 2px rgba(35,51,43,.04), 0 10px 28px -16px rgba(35,51,43,.14);
 }
 
 [data-theme="dark"] {
-  --canvas:      #0E0D16;
-  --bg:          #141320;
-  --surface:     #1E1C2B;
-  --surface-2:   #262338;
-  --ink:         #F3F1FA;
-  --muted:       #9C97B2;
-  --line:        #2E2B40;
-  --accent:      #7C68FF;
-  --accent-2:    #A78BFA;
-  --income:      #34D399;
-  --income-soft: rgba(52,211,153,.14);
-  --expense:     #FB7185;
-  --expense-soft:rgba(251,113,133,.15);
+  --canvas:      #111916;
+  --bg:          #17201C;
+  --surface:     #1F2B26;
+  --surface-2:   #283731;
+  --ink:         #E4EEE8;
+  --muted:       #9FB3A8;
+  --line:        #34453D;
+  --accent:      #8CC5A8;
+  --accent-2:    #A9D4BD;
+  --brand:       #3A7560;
+  --brand-2:     #2F5E4C;
+  --income:      #6FD39E;
+  --income-soft: rgba(111,211,158,.16);
+  --expense:     #F29AA3;
+  --expense-soft:rgba(242,154,163,.16);
+  --warn:        #F2C46D;
+  --warn-soft:   rgba(242,196,109,.16);
+  --shadow-card: 0 1px 2px rgba(0,0,0,.25), 0 10px 28px -16px rgba(0,0,0,.45);
 }
 
 /* ----------------------------------------------------------------
@@ -57,10 +69,14 @@
   --color-line:         var(--line);
   --color-accent:       var(--accent);
   --color-accent-2:     var(--accent-2);
+  --color-brand:        var(--brand);
+  --color-brand-2:      var(--brand-2);
   --color-income:       var(--income);
   --color-income-soft:  var(--income-soft);
   --color-expense:      var(--expense);
   --color-expense-soft: var(--expense-soft);
+  --color-warn:         var(--warn);
+  --color-warn-soft:    var(--warn-soft);
   --font-sans: "Plus Jakarta Sans", system-ui, "Segoe UI", Roboto, sans-serif;
 }
 
@@ -98,3 +114,9 @@ body {
   from { opacity: 0; transform: translateY(20px); }
   to   { opacity: 1; transform: translateY(0); }
 }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
+}
+
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }

@@ -75,7 +75,7 @@ export default function PageHeader({
       const viewportWidth = window.innerWidth;
       const viewportHeight = window.innerHeight;
       const gutter = 16;
-      const width = Math.min(220, Math.max(160, viewportWidth - gutter * 2));
+      const width = Math.min(264, Math.max(160, viewportWidth - gutter * 2));
       const maxLeft = Math.max(gutter, viewportWidth - width - gutter);
       const left = Math.min(Math.max(buttonRect.left - 8, gutter), maxLeft);
       const belowTop = buttonRect.bottom + 10;
@@ -108,10 +108,8 @@ export default function PageHeader({
         top: 0,
         zIndex: 15,
         padding: '10px 0 12px',
-        background: 'color-mix(in srgb, var(--bg) 84%, transparent)',
-        backdropFilter: 'blur(10px)',
-        WebkitBackdropFilter: 'blur(10px)',
-        borderBottom: '1px solid color-mix(in srgb, var(--line) 75%, transparent)',
+        background: 'var(--bg)',
+        borderBottom: '1px solid var(--line)',
       }}
     >
       <div style={{ display: 'flex', alignItems: 'center', gap: 12, minWidth: 0 }}>
@@ -119,7 +117,7 @@ export default function PageHeader({
           <button
             type="button"
             onClick={() => navigate(backTo)}
-            aria-label={`Back to ${backTo}`}
+            aria-label="Kembali"
             style={{
               width: 38,
               height: 38,
@@ -156,7 +154,7 @@ export default function PageHeader({
                 <button
                   ref={infoButtonRef}
                   type="button"
-                  aria-label={`Info about ${title}`}
+                  aria-label={`Info ${title}`}
                   aria-expanded={infoOpen}
                   onClick={() => setInfoOpen((open) => !open)}
                   style={{
@@ -184,13 +182,13 @@ export default function PageHeader({
                       zIndex: 20,
                       width: bubbleStyle?.width ?? 220,
                       maxWidth: 'calc(100vw - 32px)',
-                      padding: '10px 12px',
+                      padding: '12px 14px',
                       borderRadius: 14,
                       border: '1px solid var(--line)',
                       background: 'var(--surface)',
                       color: 'var(--muted)',
-                      fontSize: 12.5,
-                      lineHeight: 1.45,
+                      fontSize: 13,
+                      lineHeight: 1.5,
                       boxShadow: '0 16px 34px -18px rgba(0,0,0,.28)',
                     }}
                   >

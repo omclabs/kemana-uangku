@@ -1,14 +1,15 @@
-import type { CSSProperties, ReactNode } from 'react';
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { PlusIcon } from '../../components/icons';
-import { EyeIcon } from '../../components/compactIcons';
-import SummaryStrip from '../../components/SummaryStrip';
+import { ChevronRightIcon, EyeIcon } from '../../components/compactIcons';
+import PageContainer from '../../components/PageContainer';
+import PageHeader from '../../components/PageHeader';
+import { LinkButton } from '../../components/Button';
 import { ApiError, apiFetch, getUser } from '../../lib/api';
 import { categoryVisual, initial } from '../../lib/categories';
 import { trimCompactDecimals } from '../../lib/format';
-import { ACCOUNT_TYPES, type Account, type AccountType } from '../../lib/types';
-import PageContainer from '../../components/PageContainer';
+import AccountTypeIcon from '../../components/AccountTypeIcon';
+import { ACCOUNT_TYPE_LABEL } from '../../lib/accountGroups';
+import { ACCOUNT_TYPES, type Account } from '../../lib/types';
 
 const fmt = new Intl.NumberFormat('id-ID', {
   style: 'currency', currency: 'IDR', maximumFractionDigits: 0,
@@ -16,106 +17,12 @@ const fmt = new Intl.NumberFormat('id-ID', {
 
 const VISIBLE_ONLY_KEY = 'ku-account-list-visible-only';
 
-const headerIconButtonStyle: CSSProperties = {
-  width: 40, height: 40, borderRadius: 13, flexShrink: 0,
-  border: '1px solid var(--line)', background: 'var(--surface)',
-  color: 'var(--muted)', display: 'flex', alignItems: 'center',
-  justifyContent: 'center', cursor: 'pointer',
-  boxShadow: '0 2px 8px rgba(0,0,0,.04)',
-};
-
-const mutedBadgeStyle: CSSProperties = {
-  fontSize: 9, fontWeight: 600, color: 'var(--muted)',
-  background: 'var(--line)', padding: '1px 6px', borderRadius: 999, flexShrink: 0,
-};
-
 function shortFmt(value: number): string {
   const abs = Math.abs(value);
   const sign = value < 0 ? '−' : '';
   if (abs >= 1_000_000) return `${sign}Rp ${trimCompactDecimals(abs / 1_000_000, 2)} jt`;
   if (abs >= 1_000)     return `${sign}Rp ${Math.round(abs / 1_000)} rb`;
   return fmt.format(value);
-}
-
-const TYPE_META: Record<AccountType, { label: string; icon: ReactNode }> = {
-  bank: {
-    label: 'Bank',
-    icon: (
-      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-        <path d="M4 10h16M5 10l7-5 7 5M6 10v8M10 10v8M14 10v8M18 10v8M4 18h16"/>
-      </svg>
-    ),
-  },
-  cash: {
-    label: 'Cash',
-    icon: (
-      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-        <rect x="2" y="6" width="20" height="12" rx="2"/>
-        <circle cx="12" cy="12" r="2.5"/>
-      </svg>
-    ),
-  },
-  autodebet: {
-    label: 'Auto Debet',
-    icon: (
-      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-        <path d="M3 12a9 9 0 0 1 15-6.7L21 8M3 12l3-2.7A9 9 0 0 0 21 12"/>
-      </svg>
-    ),
-  },
-  credit_card: {
-    label: 'Credit Card',
-    icon: (
-      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-        <rect x="2" y="5" width="20" height="14" rx="2"/>
-        <path d="M2 10h20"/>
-      </svg>
-    ),
-  },
-  prepaid: {
-    label: 'Prepaid',
-    icon: (
-      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-        <rect x="2" y="5" width="20" height="14" rx="2"/>
-        <path d="M12 10v4M10 12h4"/>
-      </svg>
-    ),
-  },
-  savings: {
-    label: 'Savings',
-    icon: (
-      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-        <path d="M12 2a7 7 0 0 1 7 7c0 4.4-7 13-7 13S5 13.4 5 9a7 7 0 0 1 7-7z"/>
-        <circle cx="12" cy="9" r="2.5"/>
-      </svg>
-    ),
-  },
-  investment: {
-    label: 'Investment',
-    icon: (
-      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-        <polyline points="22 7 13.5 15.5 8.5 10.5 2 17"/>
-        <polyline points="16 7 22 7 22 13"/>
-      </svg>
-    ),
-  },
-  loan: {
-    label: 'Loan',
-    icon: (
-      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-        <path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/>
-      </svg>
-    ),
-  },
-};
-
-function Chevron({ size = 16 }: { size?: number }) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor"
-      strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-      <path d="M9 6l6 6-6 6"/>
-    </svg>
-  );
 }
 
 export default function AccountList() {
@@ -140,12 +47,12 @@ export default function AccountList() {
     let cancelled = false;
     apiFetch<Account[]>('/accounts')
       .then((list) => { if (!cancelled) setAccounts(list); })
-      .catch((err) => { if (!cancelled) setError(err instanceof ApiError ? err.message : 'Failed to load accounts'); })
+      .catch((err) => { if (!cancelled) setError(err instanceof ApiError ? err.message : 'Gagal memuat akun'); })
       .finally(()  => { if (!cancelled) setLoading(false); });
     return () => { cancelled = true; };
   }, []);
 
-  const byName = (left: Account, right: Account) => left.name.localeCompare(right.name, undefined, { sensitivity: 'base' });
+  const byName = (left: Account, right: Account) => left.name.localeCompare(right.name, 'id', { sensitivity: 'base' });
   const childrenOf = (parentId: string) => accounts.filter((a) => a.parent_id === parentId).sort(byName);
   const visibleChildrenOf = (parentId: string) => childrenOf(parentId).filter((c) => c.visible === 1);
 
@@ -167,217 +74,128 @@ export default function AccountList() {
     return sum;
   }, 0);
 
+  const netWorth = totalAssets - totalLiabilities;
+
+  const badgeClass = 'shrink-0 rounded-full bg-surface-2 px-2 py-0.5 text-xs font-bold text-muted';
+
   return (
-    <PageContainer>
-      <div style={{
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'space-between',
-        gap: 12,
-        marginBottom: 20,
-        position: 'sticky',
-        top: 0,
-        zIndex: 15,
-        padding: '10px 0 12px',
-        background: 'color-mix(in srgb, var(--bg) 84%, transparent)',
-        backdropFilter: 'blur(10px)',
-        WebkitBackdropFilter: 'blur(10px)',
-        borderBottom: '1px solid color-mix(in srgb, var(--line) 75%, transparent)',
-      }}>
-        <h1 style={{ margin: 0, fontSize: 22, fontWeight: 800, letterSpacing: '-0.02em', color: 'var(--ink)' }}>
-          Accounts
-        </h1>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-          <button
-            type="button"
-            onClick={toggleVisibleOnly}
-            aria-label={visibleOnly ? 'Show all accounts' : 'Show visible accounts only'}
-            style={headerIconButtonStyle}
-          >
-            <EyeIcon open={!visibleOnly} size={20} strokeWidth={1.8} />
-          </button>
-          {!isReimbursement && (
-            <Link
-              to="/accounts/new"
-              aria-label="Add account"
-              style={{
-                width: 40, height: 40, borderRadius: 13, flexShrink: 0,
-                background: 'linear-gradient(135deg, var(--accent), var(--accent-2))',
-                color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center',
-                boxShadow: '0 8px 16px -6px var(--accent)', textDecoration: 'none',
-              }}
+    <PageContainer wide>
+      <PageHeader
+        title="Akun"
+        actions={(
+          <>
+            <button
+              type="button"
+              onClick={toggleVisibleOnly}
+              aria-label={visibleOnly ? 'Tampilkan semua akun' : 'Tampilkan akun yang terlihat saja'}
+              aria-pressed={visibleOnly}
+              className="flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-xl border border-line bg-surface text-muted transition-colors hover:text-ink"
             >
-              <PlusIcon className="h-5 w-5" />
-            </Link>
-          )}
-        </div>
-      </div>
+              <EyeIcon open={!visibleOnly} size={20} strokeWidth={1.8} />
+            </button>
+            {!isReimbursement && <LinkButton to="/accounts/new">Tambah akun</LinkButton>}
+          </>
+        )}
+      />
+
+      {loading && <p className="py-10 text-center text-muted">Memuat…</p>}
+      {error && <p role="alert" className="py-10 text-center text-expense">{error}</p>}
 
       {!loading && !error && (
-        <SummaryStrip
-          items={[
-            { label: 'Assets', value: fmt.format(totalAssets) },
-            { label: 'Liabilities', value: fmt.format(totalLiabilities), color: 'var(--expense)' },
-          ]}
-        />
-      )}
+        <div className="flex flex-col gap-8">
+          <section aria-label="Ringkasan" className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+            <div className="rounded-2xl border border-line bg-surface p-4 shadow-[var(--shadow-card)]">
+              <p className="text-xs font-medium text-muted">Aset</p>
+              <p className="text-xl font-extrabold tabular-nums text-ink">{fmt.format(totalAssets)}</p>
+            </div>
+            <div className="rounded-2xl border border-line bg-surface p-4 shadow-[var(--shadow-card)]">
+              <p className="text-xs font-medium text-muted">Kewajiban</p>
+              <p className="text-xl font-extrabold tabular-nums text-expense">{fmt.format(totalLiabilities)}</p>
+            </div>
+            <div className="rounded-2xl bg-brand p-4 text-white shadow-[var(--shadow-card)]">
+              <p className="text-xs font-medium text-white/90">Saldo bersih</p>
+              <p className="text-xl font-extrabold tabular-nums">{fmt.format(netWorth)}</p>
+            </div>
+          </section>
 
-      {loading && <p style={{ textAlign: 'center', color: 'var(--muted)', padding: '32px 0' }}>Loading…</p>}
-      {error   && <p style={{ textAlign: 'center', color: 'var(--expense)', padding: '32px 0' }}>{error}</p>}
-
-      {!loading && !error && (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 28 }}>
           {groups.map(({ type, items }) => {
-            const meta = TYPE_META[type];
             return (
-              <section key={type}>
-                <div style={{
-                  display: 'flex', alignItems: 'center', gap: 7,
-                  marginBottom: 10, color: 'var(--muted)',
-                }}>
-                  <span style={{ opacity: .7 }}>{meta.icon}</span>
-                  <span style={{
-                    fontSize: 11, fontWeight: 700, letterSpacing: '.08em',
-                    textTransform: 'uppercase',
-                  }}>
-                    {meta.label}
-                  </span>
-                  <span style={{
-                    marginLeft: 4, fontSize: 11, fontWeight: 700, color: 'var(--muted)',
-                    background: 'var(--line)', padding: '1px 7px', borderRadius: 999,
-                  }}>
-                    {items.length}
-                  </span>
+              <section key={type} aria-label={ACCOUNT_TYPE_LABEL[type]}>
+                <div className="mb-3 flex items-center gap-2 text-muted">
+                  <span className="opacity-80"><AccountTypeIcon type={type} /></span>
+                  <h2 className="text-xs font-bold uppercase tracking-wider">{ACCOUNT_TYPE_LABEL[type]}</h2>
+                  <span className="rounded-full bg-line px-2 py-0.5 text-xs font-bold">{items.length}</span>
                 </div>
 
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+                <div className="grid items-start gap-4 md:grid-cols-2">
                   {items.map((account) => {
-                    const children  = childrenOf(account.id);
+                    const children = childrenOf(account.id);
                     const renderedChildren = visibleOnly ? visibleChildrenOf(account.id) : children;
-                    const hasKids   = children.length > 0;
-                    const totalBal  = account.balance +
-                      children.reduce((s, c) => s + c.computed_balance, 0);
-                    const visual    = categoryVisual(account.name);
-                    const isNeg     = totalBal < 0;
-                    const hidden    = account.visible !== 1;
+                    const hasKids = children.length > 0;
+                    const totalBal = account.balance + children.reduce((sum, c) => sum + c.computed_balance, 0);
+                    const visual = categoryVisual(account.name);
+                    const isNeg = totalBal < 0;
+                    const hidden = account.visible !== 1;
+                    const shownBalance = hasKids ? totalBal : account.computed_balance;
+                    const negative = hasKids ? isNeg : account.computed_balance < 0;
 
                     return (
-                      <div key={account.id} style={{
-                        background: 'var(--surface)', border: '1px solid var(--line)',
-                        borderRadius: 16, overflow: 'hidden',
-                        boxShadow: '0 2px 12px rgba(0,0,0,.04)',
-                      }}>
+                      <article
+                        key={account.id}
+                        className="overflow-hidden rounded-[var(--radius-card)] border border-line bg-surface shadow-[var(--shadow-card)]"
+                      >
                         <Link
                           to={`/account/${account.id}/transaction`}
-                          style={{
-                            display: 'flex', alignItems: 'center', gap: 9,
-                            padding: '10px 12px', textDecoration: 'none',
-                          }}
+                          className="flex items-center gap-3 p-4 transition-colors hover:bg-surface-2"
                         >
-                          <span style={{
-                            width: 34, height: 34, borderRadius: 10, flexShrink: 0,
-                            background: visual.soft, color: visual.color,
-                            display: 'flex', alignItems: 'center', justifyContent: 'center',
-                            fontSize: 12.5, fontWeight: 800,
-                          }}>
+                          <span
+                            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-sm font-extrabold"
+                            style={{ background: visual.soft, color: visual.color }}
+                          >
                             {initial(account.name)}
                           </span>
 
-                          <div style={{ flex: 1, minWidth: 0 }}>
-                            <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
-                              <span style={{
-                                fontSize: 13, fontWeight: 700, color: 'var(--ink)',
-                                overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
-                              }}>
-                                {account.name}
-                              </span>
-                              {hasKids && (
-                                <span style={{
-                                  fontSize: 9, fontWeight: 700,
-                                  color: 'var(--accent)',
-                                  background: 'color-mix(in srgb, var(--accent) 10%, transparent)',
-                                  padding: '1px 6px', borderRadius: 999, flexShrink: 0,
-                                }}>
-                                  {children.length} sub
-                                </span>
-                              )}
-                              {!account.include_in_total && (
-                                <span style={mutedBadgeStyle}>excluded</span>
-                              )}
-                              {!visibleOnly && hidden && (
-                                <span style={mutedBadgeStyle}>hidden</span>
-                              )}
-                            </div>
+                          <span className="min-w-0 flex-1">
+                            <span className="flex flex-wrap items-center gap-1.5">
+                              <span className="truncate text-sm font-bold text-ink">{account.name}</span>
+                              {hasKids && <span className={badgeClass}>{children.length} sub</span>}
+                              {!account.include_in_total && <span className={badgeClass}>dikecualikan</span>}
+                              {!visibleOnly && hidden && <span className={badgeClass}>tersembunyi</span>}
+                            </span>
                             {(account.type === 'credit_card' || hasKids) && (
-                              <p style={{ margin: '2px 0 0', fontSize: 10.5, color: 'var(--muted)', fontWeight: 500 }}>
+                              <span className="block text-xs font-medium text-muted">
                                 {account.type === 'credit_card' && account.credit_limit != null
-                                  ? `avail. ${shortFmt(account.credit_limit + account.computed_balance)}`
-                                  : `own ${shortFmt(account.balance)}`}
-                              </p>
+                                  ? `tersedia ${shortFmt(account.credit_limit + account.computed_balance)}`
+                                  : `milik sendiri ${shortFmt(account.balance)}`}
+                              </span>
                             )}
-                          </div>
-
-                          <span style={{
-                            fontSize: 12.5, fontWeight: 800, flexShrink: 0,
-                            color: (hasKids ? isNeg : account.computed_balance < 0) ? 'var(--expense)' : 'var(--ink)',
-                          }}>
-                            {shortFmt(hasKids ? totalBal : account.computed_balance)}
                           </span>
 
-                          <span style={{ color: 'var(--muted)', flexShrink: 0 }}>
-                            <Chevron size={14} />
+                          <span className={`shrink-0 text-sm font-extrabold tabular-nums ${negative ? 'text-expense' : 'text-ink'}`}>
+                            {shortFmt(shownBalance)}
                           </span>
+                          <span className="flex shrink-0 text-muted"><ChevronRightIcon size={14} /></span>
                         </Link>
 
-                        {renderedChildren.map((child, idx) => {
-                          const isLast = idx === renderedChildren.length - 1;
-                          return (
-                            <Link
-                              key={child.id}
-                              to={`/account/${child.id}/transaction`}
-                              style={{
-                                display: 'flex', alignItems: 'center', gap: 8,
-                                padding: '8px 12px 8px 16px',
-                                borderTop: '1px solid var(--line)',
-                                textDecoration: 'none',
-                                background: 'var(--surface-2)',
-                              }}
-                            >
-                              <div style={{
-                                display: 'flex', flexDirection: 'column',
-                                alignItems: 'center', width: 16, flexShrink: 0, alignSelf: 'stretch',
-                              }}>
-                                <div style={{
-                                  width: 1.5, flex: 1,
-                                  background: isLast ? 'transparent' : 'var(--line)',
-                                }} />
-                                <svg width="11" height="11" viewBox="0 0 14 14" fill="none">
-                                  <path d="M2 0 L2 7 L12 7" stroke="var(--line)" strokeWidth="1.5" strokeLinecap="round"/>
-                                </svg>
-                                {!isLast && <div style={{ width: 1.5, flex: 1, background: 'var(--line)' }} />}
-                              </div>
-
-                              <span style={{
-                                flex: 1, fontSize: 12, fontWeight: 600, color: 'var(--ink)',
-                                overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
-                              }}>
-                                {child.name}
-                              </span>
-
-                              <span style={{
-                                fontSize: 12, fontWeight: 700, flexShrink: 0,
-                                color: child.computed_balance < 0 ? 'var(--expense)' : 'var(--ink)',
-                              }}>
-                                {fmt.format(child.computed_balance)}
-                              </span>
-
-                              <span style={{ color: 'var(--muted)', flexShrink: 0 }}>
-                                <Chevron size={12} />
-                              </span>
-                            </Link>
-                          );
-                        })}
-                      </div>
+                        {renderedChildren.length > 0 && (
+                          <ul className="border-t border-line bg-surface-2">
+                            {renderedChildren.map((child) => (
+                              <li key={child.id} className="border-b border-line last:border-b-0">
+                                <Link
+                                  to={`/account/${child.id}/transaction`}
+                                  className="flex min-h-11 items-center gap-3 py-2 pl-8 pr-4 transition-colors hover:bg-line/40"
+                                >
+                                  <span className="flex-1 truncate text-sm font-semibold text-ink">{child.name}</span>
+                                  <span className={`shrink-0 text-sm font-bold tabular-nums ${child.computed_balance < 0 ? 'text-expense' : 'text-ink'}`}>
+                                    {fmt.format(child.computed_balance)}
+                                  </span>
+                                  <span className="flex shrink-0 text-muted"><ChevronRightIcon size={12} /></span>
+                                </Link>
+                              </li>
+                            ))}
+                          </ul>
+                        )}
+                      </article>
                     );
                   })}
                 </div>
@@ -386,9 +204,11 @@ export default function AccountList() {
           })}
 
           {groups.length === 0 && (
-            <p style={{ textAlign: 'center', color: 'var(--muted)', padding: '32px 0' }}>
-              No accounts yet.
-            </p>
+            <div className="mx-auto max-w-md rounded-[var(--radius-card)] border border-line bg-surface p-8 text-center shadow-[var(--shadow-card)]">
+              <h2 className="text-lg font-extrabold text-ink">Belum ada akun</h2>
+              <p className="mt-2 text-sm text-muted">Tambahkan akun bank, dompet atau kartu kredit untuk mulai mencatat.</p>
+              {!isReimbursement && <LinkButton to="/accounts/new" className="mt-5">Tambah akun</LinkButton>}
+            </div>
           )}
         </div>
       )}

@@ -4,14 +4,9 @@ import type { Config as ConfigType } from '../lib/types';
 import { WEB_BUILD } from '../lib/version';
 import PageContainer from '../components/PageContainer';
 import PageHeader from '../components/PageHeader';
-import FieldRow from '../components/FieldRow';
-
-function CurrencyIcon() {
-  return <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="9"/><path d="M14.5 8.5a3 3 0 0 0-5 2.5c0 3 5 3 5 6a3 3 0 0 1-5 0M12 6v2M12 16v2"/></svg>;
-}
-function ClockIcon() {
-  return <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 3"/></svg>;
-}
+import Button from '../components/Button';
+import Field from '../components/Field';
+import { inputClass } from '../components/fieldClass';
 
 export default function ConfigPreferences() {
   const [currency, setCurrency] = useState('');
@@ -38,7 +33,7 @@ export default function ConfigPreferences() {
         setApiDeployedAt(config.api_build?.deployed_at ?? null);
       })
       .catch((err) => {
-        if (!cancelled) setError(err instanceof ApiError ? err.message : 'Failed to load config');
+        if (!cancelled) setError(err instanceof ApiError ? err.message : 'Gagal memuat pengaturan');
       })
       .finally(() => { if (!cancelled) setLoading(false); });
     return () => { cancelled = true; };
@@ -56,112 +51,66 @@ export default function ConfigPreferences() {
       });
       setSaved(true);
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : 'Failed to save config');
+      setError(err instanceof ApiError ? err.message : 'Gagal menyimpan pengaturan');
     } finally {
       setSaving(false);
     }
   }
 
   if (loading) {
-    return <p style={{ padding: 32, textAlign: 'center', color: 'var(--muted)' }}>Loading…</p>;
+    return <p className="p-10 text-center text-muted">Memuat…</p>;
   }
 
   return (
-    <PageContainer>
+    <PageContainer wide>
       <PageHeader
-        title="General Settings"
+        title="Pengaturan Umum"
         backTo="/config"
-        info="Currency and default timezone preferences."
-        marginBottom={22}
+        info="Preferensi mata uang dan zona waktu bawaan."
       />
 
-      <form onSubmit={handleSubmit}>
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-          <FieldRow icon={<CurrencyIcon />} label="Currency" labelWidth={80}>
-            <input
-              value={currency}
-              onChange={(e) => setCurrency(e.target.value)}
-              required
-              style={{
-                width: '100%', background: 'none', border: 'none', padding: 0,
-                fontSize: 14, fontWeight: 600, color: 'var(--ink)', fontFamily: 'inherit',
-                outline: 'none',
-              }}
-            />
-          </FieldRow>
+      <div className="mx-auto w-full max-w-xl">
+        <form
+          onSubmit={handleSubmit}
+          className="space-y-5 rounded-[var(--radius-card)] border border-line bg-surface p-5 shadow-[var(--shadow-card)] sm:p-6"
+        >
+          <Field label="Mata uang" htmlFor="currency" hint="Kode mata uang, contoh: IDR.">
+            <input id="currency" className={inputClass} value={currency} onChange={(e) => setCurrency(e.target.value)} required />
+          </Field>
 
-          <FieldRow icon={<ClockIcon />} label="Timezone" labelWidth={80}>
-            <input
-              value={timezone}
-              onChange={(e) => setTimezone(e.target.value)}
-              required
-              style={{
-                width: '100%', background: 'none', border: 'none', padding: 0,
-                fontSize: 14, fontWeight: 600, color: 'var(--ink)', fontFamily: 'inherit',
-                outline: 'none',
-              }}
-            />
-          </FieldRow>
+          <Field label="Zona waktu" htmlFor="timezone" hint="Nama zona waktu IANA, contoh: Asia/Jakarta.">
+            <input id="timezone" className={inputClass} value={timezone} onChange={(e) => setTimezone(e.target.value)} required />
+          </Field>
 
           {error && (
-            <div style={{
-              padding: '10px 14px', background: 'var(--expense-soft)',
-              border: '1px solid color-mix(in srgb, var(--expense) 25%, transparent)',
-              borderRadius: 12, fontSize: 13, color: 'var(--expense)', fontWeight: 500,
-            }}>
-              {error}
-            </div>
+            <div role="alert" className="rounded-xl bg-expense-soft px-3.5 py-2.5 text-sm font-medium text-expense">{error}</div>
           )}
           {saved && (
-            <div style={{
-              padding: '10px 14px', background: 'var(--income-soft)',
-              border: '1px solid color-mix(in srgb, var(--income) 25%, transparent)',
-              borderRadius: 12, fontSize: 13, color: 'var(--income)', fontWeight: 500,
-            }}>
-              Saved.
-            </div>
+            <div role="status" className="rounded-xl bg-income-soft px-3.5 py-2.5 text-sm font-semibold text-income">Tersimpan.</div>
           )}
 
-          <div style={{ display: 'flex', gap: 10, paddingTop: 4 }}>
-            <div style={{ flex: 1, position: 'relative' }}>
-              <div style={{
-                position: 'absolute', inset: 4, borderRadius: 14,
-                background: 'linear-gradient(135deg, var(--accent), var(--accent-2))',
-                filter: 'blur(12px)', opacity: saving ? 0.3 : 0.5, transition: 'opacity .2s',
-              }} />
-              <button type="submit" disabled={saving} style={{
-                position: 'relative', width: '100%', border: 'none', borderRadius: 16, padding: '14px 0',
-                background: 'linear-gradient(135deg, var(--accent), var(--accent-2))',
-                color: '#fff', fontSize: 15, fontWeight: 800, fontFamily: 'inherit',
-                cursor: saving ? 'wait' : 'pointer', opacity: saving ? 0.7 : 1,
-                boxShadow: '0 8px 20px -6px var(--accent)', transition: 'opacity .2s',
-              }}>
-                {saving ? 'Saving…' : 'Save'}
-              </button>
-            </div>
-            <button type="button" onClick={() => window.history.back()} style={{
-              flex: 1, borderRadius: 16, padding: '14px 0',
-              border: '1.5px solid var(--line)', background: 'var(--surface)',
-              color: 'var(--muted)', fontSize: 15, fontWeight: 700,
-              fontFamily: 'inherit', cursor: 'pointer',
-            }}>
-              Cancel
-            </button>
+          <div className="flex flex-col gap-3 pt-1 sm:flex-row-reverse">
+            <Button type="submit" block disabled={saving}>
+              {saving ? 'Menyimpan…' : 'Simpan'}
+            </Button>
+            <Button variant="secondary" block onClick={() => window.history.back()}>
+              Batal
+            </Button>
           </div>
+        </form>
 
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
-            <p style={{ margin: 0, fontSize: 11.5, color: 'var(--muted)' }}>Schema version: {version}</p>
-            <p style={{ margin: 0, fontSize: 11.5, color: 'var(--muted)' }}>
-              Web build: {WEB_BUILD.version} ({WEB_BUILD.commitSha})
-              {WEB_BUILD.builtAt ? ` · ${WEB_BUILD.builtAt}` : ''}
-            </p>
-            <p style={{ margin: 0, fontSize: 11.5, color: 'var(--muted)' }}>
-              API build: {apiBuildVersion} ({apiCommitSha})
-              {apiDeployedAt ? ` · ${apiDeployedAt}` : ''}
-            </p>
-          </div>
+        <div className="mt-5 space-y-0.5 text-xs font-medium text-muted">
+          <p>Versi skema: {version}</p>
+          <p>
+            Build web: {WEB_BUILD.version} ({WEB_BUILD.commitSha})
+            {WEB_BUILD.builtAt ? ` · ${WEB_BUILD.builtAt}` : ''}
+          </p>
+          <p>
+            Build API: {apiBuildVersion} ({apiCommitSha})
+            {apiDeployedAt ? ` · ${apiDeployedAt}` : ''}
+          </p>
         </div>
-      </form>
+      </div>
     </PageContainer>
   );
 }

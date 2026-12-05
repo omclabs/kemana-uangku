@@ -1,26 +1,33 @@
-import type { CSSProperties, PointerEvent as ReactPointerEvent } from 'react';
+import type { PointerEvent as ReactPointerEvent } from 'react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { categoryVisual } from '../../lib/categories';
 import { ApiError, apiFetch, getUser } from '../../lib/api';
-import { statFmt, signedFmt, cellFmt, truncateNote, maskAmount } from '../../lib/format';
+import { statFmt, signedFmt, truncateNote, maskAmount } from '../../lib/format';
 import type { Account, Category, Transaction } from '../../lib/types';
 import PageContainer from '../../components/PageContainer';
+import PageHeader from '../../components/PageHeader';
 import StyledSelect from '../../components/StyledSelect';
-import { EyeIcon } from '../../components/compactIcons';
+import Button from '../../components/Button';
+import TileLookup from '../../components/TileLookup';
+import CategoryBadge from '../../components/CategoryBadge';
+import { ChevronLeftIcon, ChevronRightIcon, EyeIcon } from '../../components/compactIcons';
+import { CalendarView, MonthlyView } from '../../components/ledger/LedgerViews';
 import { useAmountVisibility } from '../../lib/amountVisibility';
 import {
-  DAY_MS, WEEKDAYS, startOfDay, sameDay, weekStart,
+  DAY_MS, startOfDay, sameDay, weekStart,
   fmtMD, toDatetimePreset, dateKey,
 } from '../../lib/dateUtils';
 
-// ── Inlined icons ──────────────────────────────────────────────────
-function PlusIcon({ size = 20 }: { size?: number } = {})  { return <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="M12 4.5v15m7.5-7.5h-15"/></svg>; }
-function CheckIcon() { return <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><path d="M4.5 12.75l6 6 9-13.5"/></svg>; }
-function ChevronLeft()  { return <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M15.75 19.5 8.25 12l7.5-7.5"/></svg>; }
-function ChevronRight() { return <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M8.25 4.5l7.5 7.5-7.5 7.5"/></svg>; }
-function SearchIcon()  { return <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg>; }
-function XIcon()        { return <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><path d="M18 6 6 18M6 6l12 12"/></svg>; }
+function SearchIcon() {
+  return <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m21 21-4.3-4.3" /></svg>;
+}
+function XIcon() {
+  return <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12" /></svg>;
+}
+function CheckIcon() {
+  return <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4.5 12.75l6 6 9-13.5" /></svg>;
+}
 
 // ── Formatters ─────────────────────────────────────────────────────
 const monthFmt = new Intl.DateTimeFormat('id-ID', {
@@ -46,15 +53,9 @@ function groupByDate(txs: Transaction[]) {
 function DayLabel({ date }: { date: Date }) {
   return (
     <>
-      <span style={{ fontSize: 22, fontWeight: 800, color: 'var(--ink)', lineHeight: 1, minWidth: 30 }}>
-        {String(date.getDate()).padStart(2, '0')}
-      </span>
-      <span style={{ fontSize: 9.5, fontWeight: 700, background: 'var(--accent)', color: '#fff', padding: '2px 6px', borderRadius: 5, flexShrink: 0 }}>
-        {date.toLocaleString('en', { weekday: 'short' })}
-      </span>
-      <span style={{ fontSize: 11, color: 'var(--muted)', fontWeight: 600, flex: 1 }}>
-        {`${String(date.getMonth() + 1).padStart(2, '0')}.${date.getFullYear()}`}
-      </span>
+      <span className="min-w-7 text-lg font-extrabold leading-none tabular-nums text-ink">{String(date.getDate()).padStart(2, '0')}</span>
+      <span className="shrink-0 rounded-md bg-brand px-2 py-0.5 text-xs font-bold text-white">{date.toLocaleString('id-ID', { weekday: 'short' })}</span>
+      <span className="flex-1 text-xs font-medium tabular-nums text-muted">{`${String(date.getMonth() + 1).padStart(2, '0')}.${date.getFullYear()}`}</span>
     </>
   );
 }
@@ -123,192 +124,6 @@ function txExpense(transaction: Transaction, flaggedAccountIds: Set<string>): nu
   return transaction.type === 'expense' && (transaction.transfer_to === null || flaggedAccountIds.has(transaction.transfer_to)) ? transaction.amount : 0;
 }
 
-function CalendarView({
-  cells,
-  summary,
-}: {
-  cells: DayCell[];
-  summary: { income: number; expense: number };
-}) {
-  const total = summary.income - summary.expense;
-  const weeks: DayCell[][] = [];
-  for (let index = 0; index < cells.length; index += 7) {
-    weeks.push(cells.slice(index, index + 7));
-  }
-
-  return (
-    <div>
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', padding: '10px 16px 9px', borderBottom: '1px solid var(--line)' }}>
-        <div>
-          <div style={{ fontSize: 8.5, color: 'var(--muted)', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '.04em' }}>Income</div>
-          <div style={{ fontSize: 13, fontWeight: 800, color: 'var(--income)', letterSpacing: '-.025em', marginTop: 2 }}>{statFmt(summary.income)}</div>
-        </div>
-        <div style={{ textAlign: 'center' }}>
-          <div style={{ fontSize: 8.5, color: 'var(--muted)', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '.04em' }}>Expenses</div>
-          <div style={{ fontSize: 13, fontWeight: 800, color: 'var(--expense)', letterSpacing: '-.025em', marginTop: 2 }}>{statFmt(summary.expense)}</div>
-        </div>
-        <div style={{ textAlign: 'right' }}>
-          <div style={{ fontSize: 8.5, color: 'var(--muted)', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '.04em' }}>Total</div>
-          <div style={{ fontSize: 13, fontWeight: 800, color: total >= 0 ? 'var(--income)' : 'var(--muted)', letterSpacing: '-.025em', marginTop: 2 }}>
-            {signedFmt(total).replace('Rp ', '')}
-          </div>
-        </div>
-      </div>
-
-      <div style={{ display: 'flex', background: 'var(--surface-2)', borderBottom: '1px solid var(--line)' }}>
-        {WEEKDAYS.map((weekday, index) => (
-          <div key={weekday} style={{ flex: 1, textAlign: 'center', fontSize: 9.5, fontWeight: 700, color: index === 6 ? 'var(--accent)' : 'var(--muted)', padding: '5px 0' }}>
-            {weekday}
-          </div>
-        ))}
-      </div>
-
-      {weeks.map((week, weekIndex) => (
-        <div key={weekIndex} style={{ display: 'flex', borderBottom: '1px solid var(--line)' }}>
-          {week.map((cell, cellIndex) => {
-            const net = cell.income - cell.expense;
-            return (
-              <div
-                key={cellIndex}
-                style={{
-                  flex: 1,
-                  padding: '3px 2px',
-                  minHeight: 70,
-                  overflow: 'hidden',
-                  borderRight: cellIndex < 6 ? '1px solid var(--line)' : 'none',
-                  opacity: cell.inMonth ? 1 : 0.42,
-                  background: cell.isToday ? 'color-mix(in srgb, var(--accent) 9%, transparent)' : 'transparent',
-                }}
-              >
-                {cell.isToday ? (
-                  <div style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', width: 20, height: 20, background: 'var(--accent)', borderRadius: 4, fontSize: 11, fontWeight: 800, color: '#fff', lineHeight: 1 }}>
-                    {cell.day}
-                  </div>
-                ) : (
-                  <div style={{ fontSize: 11, fontWeight: cell.inMonth ? 700 : 500, color: cellIndex === 6 ? 'var(--accent)' : cell.inMonth ? 'var(--ink)' : 'var(--muted)' }}>
-                    {cell.day}
-                  </div>
-                )}
-                {cell.income > 0 && (
-                  <div style={{ fontSize: 7.5, fontWeight: 700, color: 'var(--income)', textAlign: 'right', marginTop: 2, lineHeight: 1.4 }}>
-                    {cellFmt(cell.income)}
-                  </div>
-                )}
-                {cell.expense > 0 && (
-                  <div style={{ fontSize: 7.5, fontWeight: 700, color: 'var(--expense)', textAlign: 'right', lineHeight: 1.4 }}>
-                    {cellFmt(cell.expense)}
-                  </div>
-                )}
-                {cell.income > 0 && cell.expense > 0 && (
-                  <div style={{ fontSize: 7, color: 'var(--muted)', textAlign: 'right', lineHeight: 1.4 }}>
-                    {signedFmt(net).replace('Rp ', '')}
-                  </div>
-                )}
-              </div>
-            );
-          })}
-        </div>
-      ))}
-    </div>
-  );
-}
-
-function MonthlyView({
-  months,
-  expandedMonth,
-}: {
-  months: YearMonth[];
-  expandedMonth: number;
-}) {
-  const totalIncome = months.reduce((sum, month) => sum + month.income, 0);
-  const totalExpenses = months.reduce((sum, month) => sum + month.expense, 0);
-  const totalNet = totalIncome - totalExpenses;
-  const today = new Date();
-
-  const monthRow = (month: YearMonth, expanded: boolean) => {
-    const net = month.income - month.expense;
-    return (
-      <div style={{ display: 'flex', alignItems: 'flex-start', padding: '10px 14px', borderBottom: '1px solid var(--line)', background: expanded ? 'var(--surface-2)' : 'transparent' }}>
-        <div style={{ flex: 1, minWidth: 0 }}>
-          <div style={{ fontSize: 14, fontWeight: expanded ? 800 : 700, color: 'var(--ink)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{month.label}</div>
-          {expanded && <div style={{ fontSize: 8.5, color: 'var(--muted)', marginTop: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{month.range}</div>}
-        </div>
-        <div style={{ width: 105, textAlign: 'right', fontSize: 10, fontWeight: 700, color: month.income > 0 ? 'var(--income)' : 'var(--muted)' }}>
-          Rp {statFmt(month.income)}
-        </div>
-        <div style={{ width: 105, textAlign: 'right' }}>
-          <div style={{ fontSize: 10, fontWeight: 700, color: month.expense > 0 ? 'var(--expense)' : 'var(--muted)' }}>Rp {statFmt(month.expense)}</div>
-          <div style={{ fontSize: 8.5, fontWeight: 600, color: net >= 0 && net !== 0 ? 'var(--income)' : 'var(--muted)' }}>{signedFmt(net)}</div>
-        </div>
-      </div>
-    );
-  };
-
-  return (
-    <div>
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', padding: '10px 14px 9px', borderBottom: '1px solid var(--line)' }}>
-        <div>
-          <div style={{ fontSize: 8.5, color: 'var(--muted)', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '.04em' }}>Income</div>
-          <div style={{ fontSize: 11.5, fontWeight: 800, color: 'var(--income)', letterSpacing: '-.025em', marginTop: 2 }}>{statFmt(totalIncome)}</div>
-        </div>
-        <div style={{ textAlign: 'center' }}>
-          <div style={{ fontSize: 8.5, color: 'var(--muted)', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '.04em' }}>Expenses</div>
-          <div style={{ fontSize: 11.5, fontWeight: 800, color: 'var(--expense)', letterSpacing: '-.025em', marginTop: 2 }}>{statFmt(totalExpenses)}</div>
-        </div>
-        <div style={{ textAlign: 'right' }}>
-          <div style={{ fontSize: 8.5, color: 'var(--muted)', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '.04em' }}>Total</div>
-          <div style={{ fontSize: 11.5, fontWeight: 800, color: totalNet >= 0 ? 'var(--income)' : 'var(--expense)', letterSpacing: '-.025em', marginTop: 2 }}>{statFmt(totalNet)}</div>
-        </div>
-      </div>
-
-      <div style={{ display: 'flex', alignItems: 'center', padding: '5px 14px', background: 'var(--surface-2)', borderBottom: '1px solid var(--line)' }}>
-        <div style={{ flex: 1 }} />
-        <div style={{ width: 105, textAlign: 'right', fontSize: 8.5, fontWeight: 700, color: 'var(--muted)' }}>Income</div>
-        <div style={{ width: 105, textAlign: 'right', fontSize: 8.5, fontWeight: 700, color: 'var(--muted)' }}>Expenses · Total</div>
-      </div>
-
-      {months.map((month) => {
-        const expanded = month.month === expandedMonth;
-        if (!expanded) {
-          return <div key={month.month}>{monthRow(month, false)}</div>;
-        }
-        return (
-          <div key={month.month}>
-            {monthRow(month, true)}
-            {month.weeks.map((week) => {
-              const net = week.income - week.expense;
-              const current = today >= week.start && today <= week.end;
-              return (
-                <div
-                  key={week.key}
-                  style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    padding: '8px 14px 8px 22px',
-                    borderBottom: '1px solid var(--line)',
-                    background: current ? 'color-mix(in srgb, var(--expense) 13%, var(--bg))' : 'transparent',
-                  }}
-                >
-                  <div style={{ flex: 1, minWidth: 0, fontSize: 10, fontWeight: current ? 700 : 600, color: current ? 'var(--ink)' : 'var(--muted)', whiteSpace: 'nowrap' }}>
-                    {week.label}
-                  </div>
-                  <div style={{ width: 105, textAlign: 'right', fontSize: 10, fontWeight: 700, color: week.income > 0 ? 'var(--income)' : 'var(--muted)' }}>
-                    Rp {statFmt(week.income)}
-                  </div>
-                  <div style={{ width: 105, textAlign: 'right' }}>
-                    <div style={{ fontSize: 10, fontWeight: 700, color: week.expense > 0 ? 'var(--expense)' : 'var(--ink)' }}>Rp {statFmt(week.expense)}</div>
-                    <div style={{ fontSize: 8.5, fontWeight: 600, color: 'var(--muted)' }}>{signedFmt(net)}</div>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        );
-      })}
-    </div>
-  );
-}
-
 export default function TransactionList() {
   const navigate = useNavigate();
   const user = getUser();
@@ -331,6 +146,9 @@ export default function TransactionList() {
   const [merchantFilter, setMerchantFilter] = useState('');
   const [noteQuery, setNoteQuery] = useState('');
   const [fabOpen, setFabOpen] = useState(false);
+  const [bulkPickerOpen, setBulkPickerOpen] = useState(false);
+  const [bulkBusy, setBulkBusy] = useState(false);
+  const [bulkNotice, setBulkNotice] = useState<{ tone: 'ok' | 'error'; text: string } | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -343,13 +161,13 @@ export default function TransactionList() {
         if (cancelled) return;
         setTransactions(txs); setAccounts(accts); setCategories(cats);
       })
-      .catch((err) => { if (!cancelled) setError(err instanceof ApiError ? err.message : 'Failed to load'); })
+      .catch((err) => { if (!cancelled) setError(err instanceof ApiError ? err.message : 'Gagal memuat transaksi'); })
       .finally(() => { if (!cancelled) setLoading(false); });
     return () => { cancelled = true; };
   }, []);
 
-  const accountName  = (id: string | null) => id ? (accounts.find((a) => a.id === id)?.name ?? 'Unknown') : '';
-  const categoryName = (id: string | null) => id ? (categories.find((c) => c.id === id)?.name ?? 'Unknown') : '';
+  const accountName  = (id: string | null) => id ? (accounts.find((a) => a.id === id)?.name ?? 'Tidak diketahui') : '';
+  const categoryName = (id: string | null) => id ? (categories.find((c) => c.id === id)?.name ?? 'Tidak diketahui') : '';
 
   function markPaid(transaction: Transaction) {
     if (isReimbursement) return;
@@ -398,7 +216,7 @@ export default function TransactionList() {
   );
   const merchantOptions = useMemo(() => {
     const set = new Set(transactions.map((t) => t.merchant).filter((m): m is string => Boolean(m)));
-    return Array.from(set).sort((a, b) => a.localeCompare(b));
+    return Array.from(set).sort((a, b) => a.localeCompare(b, 'id'));
   }, [transactions]);
   const visible = useMemo(() => transactions.filter((t) => {
     const d = new Date(t.date * 1000);
@@ -493,7 +311,7 @@ export default function TransactionList() {
     const buckets: YearMonth[] = Array.from({ length: 12 }, (_, month) => ({
       year,
       month,
-      label: new Date(year, month, 1).toLocaleString('en', { month: 'short' }),
+      label: new Date(year, month, 1).toLocaleString('id-ID', { month: 'short' }),
       range: `${month + 1}.1 ~ ${month + 1}.${new Date(year, month + 1, 0).getDate()}`,
       income: 0,
       expense: 0,
@@ -555,171 +373,117 @@ export default function TransactionList() {
     ? (summary.expense / summary.income) * 100
     : (summary.expense > 0 ? 100 : 0);
   const spentPctClamped = Math.min(spentPct, 100);
-  const tabStyle = (active: boolean): CSSProperties => ({
-    flex: 1,
-    textAlign: 'center',
-    padding: '11px 0',
-    fontSize: 13,
-    fontWeight: active ? 700 : 500,
-    color: active ? 'var(--ink)' : 'var(--muted)',
-    background: 'none',
-    border: 'none',
-    borderBottom: active ? '2.5px solid var(--accent)' : '2.5px solid transparent',
-    marginBottom: -1,
-    fontFamily: 'inherit',
-    cursor: 'pointer',
-  });
-  const fabMenuItemStyle: CSSProperties = {
-    display: 'inline-flex', alignItems: 'center',
-    borderRadius: 999, border: '1px solid var(--line)', background: 'var(--surface)',
-    padding: '9px 14px', fontSize: 12.5, fontWeight: 700, color: 'var(--ink)',
-    textDecoration: 'none', whiteSpace: 'nowrap',
-    boxShadow: '0 8px 20px -8px rgba(0,0,0,.3)',
-  };
+  const sharedCells = calendar.cells.map((cell) => ({ ...cell, deposit: cell.income, withdrawal: cell.expense }));
+  const sharedMonths = yearMonths.map((month) => ({
+    ...month,
+    deposit: month.income,
+    withdrawal: month.expense,
+    weeks: month.weeks.map((week) => ({ ...week, deposit: week.income, withdrawal: week.expense })),
+  }));
+  // Bulk category change: one PUT per selected row, using the existing API.
+  // Transfer and fee rows cannot change category, and a category must match the
+  // row type, so the selection has to be all income or all expense.
+  function openBulkCategory() {
+    const eligible = selectedRows.filter((row) => row.type !== 'transfer' && row.transfer_to === null && row.parent_transaction_id === null);
+    const types = new Set(eligible.map((row) => row.type));
+    if (eligible.length === 0) {
+      setBulkNotice({ tone: 'error', text: 'Transfer dan biaya admin tidak bisa diubah kategorinya.' });
+      return;
+    }
+    if (types.size > 1) {
+      setBulkNotice({ tone: 'error', text: 'Pilih transaksi dengan jenis yang sama: pengeluaran saja atau pemasukan saja.' });
+      return;
+    }
+    setBulkNotice(null);
+    setBulkPickerOpen(true);
+  }
+
+  async function applyBulkCategory(categoryId: string) {
+    const targets = selectedRows.filter((row) => (
+      row.type !== 'transfer' && row.transfer_to === null && row.parent_transaction_id === null && row.category_id !== categoryId
+    ));
+    const skipped = selectedRows.length - targets.length;
+    setBulkBusy(true);
+    setBulkNotice(null);
+    let done = 0;
+    const failures: string[] = [];
+    for (const row of targets) {
+      try {
+        await apiFetch(`/transactions/${row.id}`, { method: 'PUT', body: JSON.stringify({ category_id: categoryId }) });
+        done += 1;
+      } catch (err) {
+        failures.push(err instanceof ApiError ? err.message : 'Gagal mengubah');
+      }
+    }
+    try {
+      setTransactions(await apiFetch<Transaction[]>('/transactions'));
+    } catch {
+      /* the list refreshes on next load */
+    }
+    clearSelection();
+    setBulkBusy(false);
+    const parts = [`${done} transaksi diubah ke ${categoryName(categoryId)}.`];
+    if (skipped > 0) parts.push(`${skipped} dilewati (sudah sama atau tidak bisa diubah).`);
+    if (failures.length > 0) parts.push(`${failures.length} gagal: ${failures[0]}`);
+    setBulkNotice({ tone: failures.length > 0 ? 'error' : 'ok', text: parts.join(' ') });
+  }
+
+  const stepBtn =
+    'flex h-9 w-9 cursor-pointer items-center justify-center rounded-lg text-muted transition-colors hover:bg-surface-2 hover:text-ink disabled:cursor-not-allowed disabled:opacity-35';
+  const cardClass = 'rounded-[var(--radius-card)] border border-line bg-surface shadow-[var(--shadow-card)]';
+  const TAB_LABEL: Record<Tab, string> = { daily: 'Harian', calendar: 'Kalender', monthly: 'Bulanan' };
 
   return (
-    <PageContainer>
-
-      {/* ── Header ───────────────────────────────────────────────── */}
-      <div style={{
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'space-between',
-        marginBottom: 14,
-        position: 'sticky',
-        top: 0,
-        zIndex: 15,
-        padding: '10px 0 12px',
-        background: 'color-mix(in srgb, var(--bg) 84%, transparent)',
-        backdropFilter: 'blur(10px)',
-        WebkitBackdropFilter: 'blur(10px)',
-        borderBottom: '1px solid color-mix(in srgb, var(--line) 75%, transparent)',
-      }}>
-        <h1 style={{
-          margin: 0, fontSize: 22, fontWeight: 800, letterSpacing: '-0.02em', color: 'var(--ink)',
-          flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
-        }}>
-          Transactions
-        </h1>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexShrink: 0 }}>
-          {selectionMode ? (
-            <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexShrink: 0 }}>
-              <span style={{ fontSize: 12.5, fontWeight: 700, color: 'var(--accent)', whiteSpace: 'nowrap' }}>
-                {selectedIds.length} selected
-              </span>
-              <button
-                type="button"
-                onClick={clearSelection}
-                style={{
-                  border: 'none', background: 'var(--surface-2)', color: 'var(--ink)',
-                  fontSize: 12, fontWeight: 700, borderRadius: 999, padding: '5px 11px',
-                  cursor: 'pointer', fontFamily: 'inherit',
-                }}
-              >
-                Clear
-              </button>
-            </div>
-          ) : isSearching ? (
-            <span style={{ fontSize: 12.5, fontWeight: 700, color: 'var(--muted)', whiteSpace: 'nowrap' }}>
-              {searchResults.length} result{searchResults.length === 1 ? '' : 's'}
-            </span>
+    <PageContainer wide>
+      <PageHeader
+        title="Transaksi"
+        actions={
+          selectionMode ? (
+            <>
+              <Button variant="secondary" onClick={clearSelection}>Batal</Button>
+              {!isReimbursement && (
+                <Button disabled={bulkBusy} onClick={openBulkCategory}>{bulkBusy ? 'Menyimpan…' : 'Ubah kategori'}</Button>
+              )}
+            </>
           ) : (
-            <div style={{ display: 'flex', alignItems: 'center', gap: 2, flexShrink: 0 }}>
-              <button type="button" onClick={() => setSelectedMonthAndReset(tab === 'monthly' ? new Date(selectedMonth.getFullYear() - 1, selectedMonth.getMonth(), 1) : new Date(selectedMonth.getFullYear(), selectedMonth.getMonth() - 1, 1))} style={{
-                width: 30, height: 30, border: 'none', background: 'transparent', color: 'var(--muted)', display: 'flex',
-                alignItems: 'center', justifyContent: 'center', cursor: 'pointer', borderRadius: 8,
-              }}>
-                <ChevronLeft />
-              </button>
-              <span style={{ minWidth: 76, textAlign: 'center', fontSize: 13, fontWeight: 700, color: 'var(--ink)', whiteSpace: 'nowrap' }}>
-                {periodTitle}
-              </span>
-              <button type="button" onClick={() => setSelectedMonthAndReset(tab === 'monthly' ? new Date(selectedMonth.getFullYear() + 1, selectedMonth.getMonth(), 1) : new Date(selectedMonth.getFullYear(), selectedMonth.getMonth() + 1, 1))} disabled={!canGoNext}
-                style={{
-                  width: 30, height: 30, border: 'none', background: 'transparent', color: 'var(--muted)', display: 'flex',
-                  alignItems: 'center', justifyContent: 'center', cursor: canGoNext ? 'pointer' : 'not-allowed', opacity: canGoNext ? 1 : 0.35, borderRadius: 8,
-                }}>
-                <ChevronRight />
-              </button>
-            </div>
-          )}
-          {!selectionMode && (
-            <div style={{ position: 'relative' }}>
-              <button
-                type="button"
-                onClick={() => setFabOpen((open) => !open)}
-                aria-label={fabOpen ? 'Close menu' : 'Add transaction'}
-                style={{
-                  width: 36, height: 36, borderRadius: 12, flexShrink: 0, border: 'none', cursor: 'pointer',
-                  background: 'linear-gradient(135deg, var(--accent), var(--accent-2))',
-                  color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center',
-                  boxShadow: '0 8px 16px -6px var(--accent)',
-                }}
-              >
-                <span style={{ display: 'flex', transition: 'transform .18s ease', transform: fabOpen ? 'rotate(45deg)' : 'rotate(0deg)' }}>
-                  <PlusIcon size={18} />
-                </span>
-              </button>
+            <div className="relative">
+              <Button aria-haspopup="menu" aria-expanded={fabOpen} onClick={() => setFabOpen((open) => !open)}>
+                {fabOpen ? 'Tutup' : 'Tambah'}
+              </Button>
               {fabOpen && (
-                <div style={{
-                  position: 'absolute', top: 'calc(100% + 8px)', right: 0, zIndex: 20,
-                  display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 8,
-                }}>
+                <div role="menu" className="absolute right-0 top-[calc(100%+8px)] z-20 flex w-48 flex-col gap-1 rounded-2xl border border-line bg-surface p-2 shadow-[var(--shadow-card)]">
+                  <Link role="menuitem" to="/transactions/new" onClick={() => setFabOpen(false)} className="min-h-11 rounded-xl px-3 py-2.5 text-sm font-bold text-ink transition-colors hover:bg-surface-2">
+                    Tambah transaksi
+                  </Link>
                   {!isReimbursement && (
-                    <Link to="/transactions/import-csv" onClick={() => setFabOpen(false)} style={fabMenuItemStyle}>
-                      Import
+                    <Link role="menuitem" to="/transactions/import-csv" onClick={() => setFabOpen(false)} className="min-h-11 rounded-xl px-3 py-2.5 text-sm font-bold text-ink transition-colors hover:bg-surface-2">
+                      Impor CSV
                     </Link>
                   )}
-                  <Link to="/transactions/new" onClick={() => setFabOpen(false)} style={fabMenuItemStyle}>
-                    Add transaction
-                  </Link>
                 </div>
               )}
             </div>
-          )}
-        </div>
-      </div>
-      {fabOpen && (
-        <div
-          onClick={() => setFabOpen(false)}
-          aria-hidden="true"
-          style={{ position: 'fixed', inset: 0, zIndex: 14, background: 'transparent' }}
-        />
-      )}
+          )
+        }
+      />
+      {fabOpen && <div onClick={() => setFabOpen(false)} aria-hidden="true" className="fixed inset-0 z-10" />}
 
-      <div style={{ position: 'relative', marginBottom: 14 }}>
-        <span style={{ position: 'absolute', left: 13, top: '50%', transform: 'translateY(-50%)', color: 'var(--muted)', display: 'flex', pointerEvents: 'none' }}>
-          <SearchIcon />
-        </span>
+      <div className="relative mb-4">
+        <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-muted"><SearchIcon /></span>
         <input
           type="text"
           value={noteQuery}
           onChange={(e) => setNoteQuery(e.target.value)}
-          placeholder="Search notes"
-          style={{
-            width: '100%',
-            boxSizing: 'border-box',
-            border: '1px solid var(--line)',
-            background: 'var(--surface)',
-            borderRadius: 13,
-            padding: '10px 38px',
-            fontSize: 13.5,
-            color: 'var(--ink)',
-            fontFamily: 'inherit',
-            outline: 'none',
-          }}
+          placeholder="Cari catatan"
+          aria-label="Cari catatan"
+          className="min-h-12 w-full rounded-xl border border-line bg-surface pl-11 pr-12 text-[15px] text-ink outline-none transition-colors placeholder:text-muted focus:border-accent"
         />
         {noteQuery !== '' && (
           <button
             type="button"
             onClick={() => setNoteQuery('')}
-            aria-label="Clear search"
-            style={{
-              position: 'absolute', right: 10, top: '50%', transform: 'translateY(-50%)',
-              width: 22, height: 22, borderRadius: 999, border: 'none',
-              background: 'var(--surface-2)', color: 'var(--muted)',
-              display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer',
-            }}
+            aria-label="Hapus pencarian"
+            className="absolute right-2 top-1/2 flex h-9 w-9 -translate-y-1/2 cursor-pointer items-center justify-center rounded-lg text-muted transition-colors hover:text-ink"
           >
             <XIcon />
           </button>
@@ -727,103 +491,120 @@ export default function TransactionList() {
       </div>
 
       {!isSearching && (
-        <div style={{ display: 'flex', padding: '0 6px', background: 'transparent', flexShrink: 0 }}>
-          <button style={tabStyle(tab === 'daily')} onClick={() => setTabAndReset('daily')}>Daily</button>
-          <button style={tabStyle(tab === 'calendar')} onClick={() => setTabAndReset('calendar')}>Calendar</button>
-          <button style={tabStyle(tab === 'monthly')} onClick={() => setTabAndReset('monthly')}>Monthly</button>
-        </div>
-      )}
-
-      <div style={{
-        padding: '10px 16px 8px',
-        borderBottom: '1px solid var(--line)', marginBottom: 20,
-      }}>
-        <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', marginBottom: 0, gap: 8 }}>
-          <div style={{ textAlign: 'left', minWidth: 0, flexShrink: 1 }}>
-            <div style={{ fontSize: 9.5, color: 'var(--muted)', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '.04em', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>Statement</div>
-            <div style={{ marginTop: 1, fontSize: 13.5, fontWeight: 800, color: 'var(--ink)', letterSpacing: '-.02em', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{statementLabel}</div>
+        <div className="mb-4 flex flex-wrap items-center gap-3">
+          <div role="tablist" aria-label="Tampilan" className="inline-flex gap-1 rounded-full border border-line bg-surface-2 p-1">
+            {(['daily', 'calendar', 'monthly'] as Tab[]).map((t) => (
+              <button
+                key={t}
+                type="button"
+                role="tab"
+                aria-selected={tab === t}
+                onClick={() => setTabAndReset(t)}
+                className={`min-h-10 cursor-pointer rounded-full px-4 text-sm font-bold transition-colors ${tab === t ? 'bg-brand text-white' : 'text-muted hover:text-ink'}`}
+              >
+                {TAB_LABEL[t]}
+              </button>
+            ))}
           </div>
-
-          <div style={{ display: 'flex', alignItems: 'flex-start', gap: 6, minWidth: 0 }}>
-            <div style={{ textAlign: 'right', display: 'flex', flexDirection: 'column', gap: 3, minWidth: 0, flexShrink: 1 }}>
-              <div style={{ fontSize: 11.5, fontWeight: 700, color: 'var(--income)', letterSpacing: '-.02em', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                Income · {maskAmount(`Rp ${statFmt(summary.income)}`, amountsVisible)}
-              </div>
-              <div style={{ fontSize: 11.5, fontWeight: 700, color: 'var(--expense)', letterSpacing: '-.02em', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                Expense · {maskAmount(`Rp ${statFmt(summary.expense)}`, amountsVisible)}
-              </div>
-              <div style={{
-                fontSize: 11.5, fontWeight: 700, letterSpacing: '-.02em', whiteSpace: 'nowrap',
-                overflow: 'hidden', textOverflow: 'ellipsis',
-                color: summary.total >= 0 ? 'var(--income)' : 'var(--expense)',
-              }}>
-                Total · {maskAmount(signedFmt(summary.total), amountsVisible)}
-              </div>
-            </div>
+          <div className="flex items-center rounded-xl border border-line bg-surface p-0.5">
             <button
               type="button"
-              onClick={toggleAmounts}
-              aria-label={amountsVisible ? 'Hide amounts' : 'Show amounts'}
-              style={{
-                width: 22, height: 22, borderRadius: 999, border: 'none', flexShrink: 0,
-                background: 'var(--surface-2)', color: 'var(--muted)',
-                display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer',
-              }}
+              aria-label={tab === 'monthly' ? 'Tahun sebelumnya' : 'Bulan sebelumnya'}
+              onClick={() => setSelectedMonthAndReset(tab === 'monthly' ? new Date(selectedMonth.getFullYear() - 1, selectedMonth.getMonth(), 1) : new Date(selectedMonth.getFullYear(), selectedMonth.getMonth() - 1, 1))}
+              className={stepBtn}
             >
-              <EyeIcon open={amountsVisible} size={14} />
+              <ChevronLeftIcon />
+            </button>
+            <span className="min-w-32 text-center text-sm font-bold capitalize text-ink">{periodTitle}</span>
+            <button
+              type="button"
+              aria-label={tab === 'monthly' ? 'Tahun berikutnya' : 'Bulan berikutnya'}
+              disabled={!canGoNext}
+              onClick={() => setSelectedMonthAndReset(tab === 'monthly' ? new Date(selectedMonth.getFullYear() + 1, selectedMonth.getMonth(), 1) : new Date(selectedMonth.getFullYear(), selectedMonth.getMonth() + 1, 1))}
+              className={stepBtn}
+            >
+              <ChevronRightIcon />
             </button>
           </div>
         </div>
+      )}
+
+      <section aria-label="Ringkasan" className={`mb-4 p-5 ${cardClass}`}>
+        <div className="flex items-start justify-between gap-3">
+          <div className="min-w-0">
+            <p className="text-xs font-medium text-muted">{isSearching ? 'Hasil pencarian' : selectionMode ? 'Dipilih' : 'Periode'}</p>
+            <p className="truncate text-sm font-extrabold tabular-nums text-ink">
+              {isSearching ? `${searchResults.length} transaksi` : selectionMode ? `${selectedIds.length} transaksi` : statementLabel}
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={toggleAmounts}
+            aria-label={amountsVisible ? 'Sembunyikan nominal' : 'Tampilkan nominal'}
+            className="flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-xl border border-line bg-surface text-muted transition-colors hover:text-ink"
+          >
+            <EyeIcon open={amountsVisible} size={18} />
+          </button>
+        </div>
+        <div className="mt-3 flex flex-col gap-2.5 sm:grid sm:grid-cols-3 sm:gap-3">
+          <div className="flex items-baseline justify-between gap-3 sm:block">
+            <p className="text-xs font-medium text-muted">Masuk</p>
+            <p className="text-base font-extrabold tabular-nums text-income">{maskAmount(`Rp ${statFmt(summary.income)}`, amountsVisible)}</p>
+          </div>
+          <div className="flex items-baseline justify-between gap-3 sm:block">
+            <p className="text-xs font-medium text-muted">Keluar</p>
+            <p className="text-base font-extrabold tabular-nums text-expense">{maskAmount(`Rp ${statFmt(summary.expense)}`, amountsVisible)}</p>
+          </div>
+          <div className="flex items-baseline justify-between gap-3 sm:block">
+            <p className="text-xs font-medium text-muted">Selisih</p>
+            <p className={`truncate text-base font-extrabold tabular-nums ${summary.total >= 0 ? 'text-income' : 'text-expense'}`}>{maskAmount(signedFmt(summary.total), amountsVisible)}</p>
+          </div>
+        </div>
         {(summary.income > 0 || summary.expense > 0) && (
-          <div style={{ marginTop: 14 }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11.5, marginBottom: 6, gap: 12 }}>
-              <span style={{ color: 'var(--muted)', fontWeight: 600 }}>Expense vs Income</span>
-              <span style={{ color: 'var(--ink)', fontWeight: 700 }}>{Math.round(spentPct)}% of income</span>
+          <div className="mt-4">
+            <div className="mb-1.5 flex justify-between gap-3 text-sm">
+              <span className="font-semibold text-muted">Pengeluaran dari pemasukan</span>
+              <span className="font-bold tabular-nums text-ink">{Math.round(spentPct)}%</span>
             </div>
-            <div style={{ height: 8, borderRadius: 999, background: 'var(--line)', overflow: 'hidden' }}>
-              <div style={{
-                width: `${spentPctClamped}%`,
-                height: '100%',
-                borderRadius: 999,
-                background: summary.total >= 0
-                  ? 'linear-gradient(90deg, var(--accent), var(--accent-2))'
-                  : 'linear-gradient(90deg, var(--expense), #f97316)',
-              }} />
+            <div role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(spentPctClamped)} aria-label="Pengeluaran dibanding pemasukan" className="h-2.5 overflow-hidden rounded-full bg-surface-2">
+              <div className="h-full rounded-full" style={{ width: `${spentPctClamped}%`, background: summary.total >= 0 ? 'var(--accent)' : 'var(--expense)' }} />
             </div>
           </div>
         )}
-      </div>
+      </section>
 
       {!isSearching && tab === 'daily' && merchantOptions.length > 0 && (
-        <div style={{ marginBottom: 14 }}>
+        <div className="mb-4 max-w-sm">
           <StyledSelect
             value={merchantFilter}
             onChange={setMerchantFilter}
-            placeholder="All merchants"
+            placeholder="Semua merchant"
             options={[
-              { value: '', label: 'All merchants' },
+              { value: '', label: 'Semua merchant' },
               ...merchantOptions.map((m) => ({ value: m, label: m })),
             ]}
           />
         </div>
       )}
 
-      {loading && <p style={{ textAlign: 'center', color: 'var(--muted)', padding: '32px 0' }}>Loading…</p>}
-      {error   && <p style={{ textAlign: 'center', color: 'var(--expense)', padding: '32px 0' }}>{error}</p>}
+      {loading && <p className="py-10 text-center text-muted">Memuat…</p>}
+      {bulkNotice && (
+        <div role={bulkNotice.tone === 'error' ? 'alert' : 'status'} className={`mb-4 rounded-xl px-3.5 py-2.5 text-sm font-medium ${bulkNotice.tone === 'error' ? 'bg-expense-soft text-expense' : 'bg-income-soft text-income'}`}>
+          {bulkNotice.text}
+        </div>
+      )}
+      {error && <p role="alert" className="py-10 text-center text-expense">{error}</p>}
 
       {!loading && !error && isSearching && (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
+        <div className="flex flex-col gap-3">
           {searchGroups.map((group) => {
             const groupDate = new Date(group.date * 1000);
             return (
-              <section key={group.key}>
-                <div style={{
-                  display: 'flex', alignItems: 'center', gap: 7,
-                  padding: '11px 16px 9px', background: 'var(--surface-2)', borderBottom: '1px solid var(--line)',
-                }}>
+              <section key={group.key} className={`overflow-hidden ${cardClass}`}>
+                <div className="flex items-center gap-2.5 border-b border-line bg-surface-2 px-4 py-2.5">
                   <DayLabel date={groupDate} />
                 </div>
-                <div>
+                <ul>
                   {group.items.map((t) => (
                     <TransactionRow
                       key={t.id}
@@ -841,19 +622,21 @@ export default function TransactionList() {
                       noteOverride={excerptAroundMatch(t.note, noteQuery.trim())}
                     />
                   ))}
-                </div>
+                </ul>
               </section>
             );
           })}
           {searchResults.length === 0 && (
-            <p style={{ textAlign: 'center', color: 'var(--muted)', padding: '32px 0', fontSize: 14 }}>
-              No transactions match "{noteQuery.trim()}".
-            </p>
+            <div className={`mx-auto max-w-md p-8 text-center ${cardClass}`}>
+              <h2 className="text-lg font-extrabold text-ink">Tidak ada hasil</h2>
+              <p className="mt-2 text-sm text-muted">Tidak ada transaksi yang cocok dengan “{noteQuery.trim()}”.</p>
+            </div>
           )}
         </div>
       )}
+
       {!loading && !error && !isSearching && tab === 'daily' && (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
+        <div className="flex flex-col gap-3">
           {groups.map((group) => {
             const groupDate = new Date(group.date * 1000);
             const latestGroupDate = group.items.reduce(
@@ -870,47 +653,18 @@ export default function TransactionList() {
             const depositTotal = totalsSource.reduce((sum, transaction) => sum + txIncome(transaction), 0);
             const withdrawalTotal = totalsSource.reduce((sum, transaction) => sum + txExpense(transaction, flaggedAccountIds), 0);
             return (
-              <section key={group.key}>
+              <section key={group.key} className={`overflow-hidden ${cardClass}`}>
                 <button
                   type="button"
                   onClick={() => navigate(`/transactions/new?date=${encodeURIComponent(toDatetimePreset(latestGroupDate))}`)}
-                  style={{
-                    width: '100%',
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: 7,
-                    padding: '11px 16px 9px',
-                    background: 'var(--surface-2)',
-                    border: 'none',
-                    borderBottom: '1px solid var(--line)',
-                    textAlign: 'left',
-                    cursor: 'pointer',
-                  }}
+                  className="flex w-full cursor-pointer items-center gap-2.5 border-b border-line bg-surface-2 px-4 py-2.5 text-left transition-colors hover:bg-line/40"
                 >
                   <DayLabel date={groupDate} />
-                  {depositTotal > 0 && (
-                    <span style={{ fontSize: 11, fontWeight: 700, color: 'var(--income)', whiteSpace: 'nowrap' }}>
-                      Rp {new Intl.NumberFormat('id-ID').format(depositTotal)}
-                    </span>
-                  )}
-                  {withdrawalTotal > 0 && (
-                    <span style={{ fontSize: 11, fontWeight: 700, color: 'var(--expense)', whiteSpace: 'nowrap', marginLeft: depositTotal > 0 ? 6 : 0 }}>
-                      Rp {new Intl.NumberFormat('id-ID').format(withdrawalTotal)}
-                    </span>
-                  )}
-                  <span
-                    aria-hidden="true"
-                    style={{
-                      width: 20, height: 20, borderRadius: 999, flexShrink: 0,
-                      display: 'flex', alignItems: 'center', justifyContent: 'center',
-                      color: 'var(--accent)',
-                      background: 'color-mix(in srgb, var(--accent) 12%, transparent)',
-                    }}
-                  >
-                    <PlusIcon size={11} />
-                  </span>
+                  {depositTotal > 0 && <span className="whitespace-nowrap text-sm font-bold tabular-nums text-income">Rp {new Intl.NumberFormat('id-ID').format(depositTotal)}</span>}
+                  {withdrawalTotal > 0 && <span className="whitespace-nowrap text-sm font-bold tabular-nums text-expense">Rp {new Intl.NumberFormat('id-ID').format(withdrawalTotal)}</span>}
+                  <span className="shrink-0 text-xs font-bold text-accent">Tambah</span>
                 </button>
-                <div>
+                <ul>
                   {group.items.map((t) => (
                     <TransactionRow
                       key={t.id}
@@ -927,19 +681,43 @@ export default function TransactionList() {
                       showPaymentAction={!isReimbursement}
                     />
                   ))}
-                </div>
+                </ul>
               </section>
             );
           })}
           {groups.length === 0 && (
-            <p style={{ textAlign: 'center', color: 'var(--muted)', padding: '32px 0', fontSize: 14 }}>
-              No transactions for this month.
-            </p>
+            <div className={`mx-auto max-w-md p-8 text-center ${cardClass}`}>
+              <h2 className="text-lg font-extrabold text-ink">Belum ada transaksi</h2>
+              <p className="mt-2 text-sm text-muted">Tidak ada transaksi di bulan ini. Coba bulan lain atau tambahkan yang baru.</p>
+              <Button className="mt-5" onClick={() => navigate('/transactions/new')}>Tambah transaksi</Button>
+            </div>
           )}
         </div>
       )}
-      {!loading && !error && !isSearching && tab === 'calendar' && <CalendarView cells={calendar.cells} summary={calendar.summary} />}
-      {!loading && !error && !isSearching && tab === 'monthly' && <MonthlyView months={yearMonths} expandedMonth={selectedMonth.getMonth()} />}
+
+      {!loading && !error && !isSearching && tab === 'calendar' && (
+        <div className={`overflow-hidden ${cardClass}`}>
+          <CalendarView cells={sharedCells} summary={calendar.summary} />
+        </div>
+      )}
+      {!loading && !error && !isSearching && tab === 'monthly' && (
+        <div className={`overflow-hidden ${cardClass}`}>
+          <MonthlyView months={sharedMonths} expandedMonth={selectedMonth.getMonth()} />
+        </div>
+      )}
+
+      {bulkPickerOpen && (
+        <TileLookup
+          items={categories.filter((c) => c.type === (selectedRows.find((row) => row.type !== 'transfer')?.type ?? 'expense'))}
+          value={null}
+          onSelect={(id) => { void applyBulkCategory(id); }}
+          onClose={() => setBulkPickerOpen(false)}
+          allowParentSelection={false}
+          inlineChildren
+          icon={(c) => <CategoryBadge name={c.name} parentName={categories.find((p) => p.id === c.parent_id)?.name} />}
+          title="Kategori baru"
+        />
+      )}
     </PageContainer>
   );
 }
@@ -974,8 +752,8 @@ function TransactionRow({
   const visual = categoryVisual(isTransfer ? 'transfer' : categoryLabel);
   const label = noteOverride ?? truncateNote(t.note);
   const sublabel = isTransfer
-    ? `Transfer - ${accountName(t.account_id)}`
-    : `${categoryLabel} - ${accountName(t.account_id)}`;
+    ? `Transfer · ${accountName(t.account_id)}`
+    : `${categoryLabel} · ${accountName(t.account_id)}`;
   const timerRef = useRef<number | null>(null);
   const suppressClickRef = useRef(false);
 
@@ -1021,58 +799,38 @@ function TransactionRow({
   }, []);
 
   const selectionAffordance = selectionMode && selectable;
+  const amountCls = isDeposit ? 'text-income' : t.type === 'expense' ? 'text-expense' : 'text-ink';
 
   return (
-    <div
-      style={{
-        display: 'flex',
-        alignItems: 'flex-start',
-        gap: 11,
-        padding: '11px 16px',
-        borderBottom: '1px solid var(--line)',
-        cursor: selectable || !selectionMode ? 'pointer' : 'default',
-        background: selected
-          ? 'color-mix(in srgb, var(--accent) 8%, var(--surface))'
-          : selectionAffordance
-            ? 'color-mix(in srgb, var(--accent) 3%, var(--surface))'
-            : 'transparent',
-        opacity: !selectionMode || selectable ? 1 : 0.66,
-      }}
-      onClick={handleClick}
-      onContextMenu={(event) => event.preventDefault()}
-      onPointerDown={handlePointerDown}
-      onPointerUp={handlePointerEnd}
-      onPointerLeave={handlePointerEnd}
-      onPointerCancel={handlePointerEnd}
-    >
+    <li className="border-b border-line last:border-b-0">
+      <div
+        role="button"
+        tabIndex={selectable || !selectionMode ? 0 : -1}
+        aria-pressed={selectionAffordance ? selected : undefined}
+        onClick={handleClick}
+        onKeyDown={(event) => {
+          if (event.key === 'Enter' || event.key === ' ') {
+            event.preventDefault();
+            handleClick();
+          }
+        }}
+        onContextMenu={(event) => event.preventDefault()}
+        onPointerDown={handlePointerDown}
+        onPointerUp={handlePointerEnd}
+        onPointerLeave={handlePointerEnd}
+        onPointerCancel={handlePointerEnd}
+        className={`flex cursor-pointer items-center gap-3 px-4 py-3 transition-colors hover:bg-surface-2 ${selected ? 'bg-surface-2' : ''} ${!selectionMode || selectable ? '' : 'opacity-60'}`}
+      >
         <span
-          style={{
-            width: 38,
-            height: 38,
-            borderRadius: 11,
-            flexShrink: 0,
-            border: selectionAffordance ? `1px solid ${selected ? 'var(--accent)' : 'var(--line)'}` : 'none',
-            background: selectionAffordance
-              ? selected
-                ? 'color-mix(in srgb, var(--accent) 16%, transparent)'
-                : 'var(--surface-2)'
-              : visual.soft,
-            color: selectionAffordance
-              ? selected
-                ? 'var(--accent)'
-                : 'var(--muted)'
-              : visual.color,
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            fontSize: 15,
-            fontWeight: 700,
-          }}
+          className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-sm font-extrabold ${
+            selectionAffordance ? `border ${selected ? 'border-brand bg-brand text-white' : 'border-line bg-surface-2 text-muted'}` : ''
+          }`}
+          style={selectionAffordance ? undefined : { background: visual.soft, color: visual.color }}
         >
           {selectionAffordance ? (
             selected ? <CheckIcon /> : ''
           ) : isTransfer ? (
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
               <path d={isDeposit ? 'M5 12h14M15 6l6 6-6 6' : 'M19 12H5M9 6l-6 6 6 6'} />
             </svg>
           ) : (
@@ -1080,39 +838,15 @@ function TransactionRow({
           )}
         </span>
 
-        <div style={{ flex: 1, minWidth: 0 }}>
-          <div
-            style={{
-              fontSize: 13,
-              fontWeight: 700,
-              color: 'var(--ink)',
-              overflow: 'hidden',
-              textOverflow: 'ellipsis',
-              whiteSpace: 'nowrap',
-            }}
-          >
-            {label}
-          </div>
-          {sublabel && (
-            <div
-              style={{
-                fontSize: 10.5,
-                fontWeight: 600,
-                color: 'var(--muted)',
-                overflow: 'hidden',
-                textOverflow: 'ellipsis',
-                whiteSpace: 'nowrap',
-              }}
-            >
-              {sublabel}
-            </div>
-          )}
-        </div>
+        <span className="min-w-0 flex-1">
+          <span className="block truncate text-sm font-bold text-ink">{label || categoryLabel || 'Transaksi'}</span>
+          {sublabel && <span className="block truncate text-xs font-medium text-muted">{sublabel}</span>}
+        </span>
 
-        <div style={{ textAlign: 'right', flexShrink: 0 }}>
-          <div style={{ fontSize: 13, fontWeight: 800, color: isDeposit ? 'var(--income)' : t.type === 'expense' ? 'var(--expense)' : 'var(--ink)' }}>
+        <span className="flex shrink-0 flex-col items-end gap-1">
+          <span className={`text-sm font-extrabold tabular-nums ${amountCls}`}>
             {isDeposit ? '+' : t.type === 'expense' ? '−' : ''}Rp {new Intl.NumberFormat('id-ID').format(Math.abs(t.amount))}
-          </div>
+          </span>
           {showPaymentAction && t.paid_status === 'settle' && (
             <button
               type="button"
@@ -1121,25 +855,13 @@ function TransactionRow({
                 onMarkPaid(t);
               }}
               onPointerDown={(e) => e.stopPropagation()}
-              style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: 4,
-                marginTop: 4,
-                background: 'rgba(245,158,11,.12)',
-                border: '1px solid rgba(245,158,11,.3)',
-                borderRadius: 999,
-                padding: '3px 8px',
-                fontSize: 11,
-                fontWeight: 700,
-                color: '#B45309',
-                cursor: 'pointer',
-              }}
+              className="min-h-8 cursor-pointer rounded-full bg-warn-soft px-3 text-xs font-bold text-warn transition-opacity hover:opacity-80"
             >
-              <CheckIcon /> Payment
+              Bayar
             </button>
           )}
-        </div>
-    </div>
+        </span>
+      </div>
+    </li>
   );
 }

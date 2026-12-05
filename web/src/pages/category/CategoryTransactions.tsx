@@ -2,14 +2,15 @@ import { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { categoryVisual } from '../../lib/categories';
 import { ApiError, apiFetch } from '../../lib/api';
-import { statFmt, truncateNote } from '../../lib/format';
+import { statFmt, trimCompactDecimals, truncateNote } from '../../lib/format';
+import PageContainer from '../../components/PageContainer';
 import { ChevronLeftIcon, ChevronRightIcon } from '../../components/compactIcons';
 import type { Account, Category, Transaction } from '../../lib/types';
 
 function chartLabel(value: number): string {
   const abs = Math.abs(value);
-  if (abs >= 1_000_000) return `${(abs / 1_000_000).toFixed(1)}M`;
-  if (abs >= 1_000) return `${Math.round(abs / 1_000)}K`;
+  if (abs >= 1_000_000) return `${trimCompactDecimals(abs / 1_000_000, 1)} jt`;
+  if (abs >= 1_000) return `${Math.round(abs / 1_000)} rb`;
   return String(Math.round(abs));
 }
 
@@ -32,8 +33,8 @@ interface DayGroup {
 
 const CHART_LEFT = 36;
 const CHART_WIDTH = 264;
-const CHART_HEIGHT = 82;
-const CHART_BOTTOM = 26;
+const CHART_HEIGHT = 110;
+const CHART_BOTTOM = 30;
 const MONTH_WINDOW = 5;
 
 function niceScale(max: number): number {
@@ -70,7 +71,7 @@ function CategoryBarChart({ stats, color }: { stats: MonthStat[]; color: string 
             x={CHART_LEFT - 4}
             y={CHART_HEIGHT - fraction * CHART_HEIGHT + 4}
             textAnchor="end"
-            fontSize="9"
+            fontSize="9.5"
             fill="var(--muted)"
             fontFamily="inherit"
           >
@@ -96,9 +97,9 @@ function CategoryBarChart({ stats, color }: { stats: MonthStat[]; color: string 
             />
             <text
               x={centerX}
-              y={CHART_HEIGHT + 15}
+              y={CHART_HEIGHT + 19}
               textAnchor="middle"
-              fontSize={active ? 10 : 9.5}
+              fontSize={active ? 10.5 : 10}
               fontWeight={active ? 800 : 600}
               fill={active ? 'var(--ink)' : 'var(--muted)'}
               fontFamily="inherit"
@@ -150,7 +151,7 @@ export default function CategoryTransactions() {
       })
       .catch((nextError) => {
         if (!cancelled) {
-          setError(nextError instanceof ApiError ? nextError.message : 'Failed to load');
+          setError(nextError instanceof ApiError ? nextError.message : 'Gagal memuat kategori');
         }
       })
       .finally(() => {
@@ -162,7 +163,7 @@ export default function CategoryTransactions() {
     };
   }, [id]);
 
-  const accountName = (accountId: string) => accounts.find((account) => account.id === accountId)?.name ?? 'Unknown';
+  const accountName = (accountId: string) => accounts.find((account) => account.id === accountId)?.name ?? 'Akun tidak diketahui';
 
   const monthTxs = useMemo(
     () =>
@@ -182,7 +183,7 @@ export default function CategoryTransactions() {
       return {
         year: date.getFullYear(),
         month: date.getMonth(),
-        label: date.toLocaleString('en', { month: 'short' }),
+        label: date.toLocaleString('id-ID', { month: 'short' }),
         total: 0,
       };
     });
@@ -216,7 +217,7 @@ export default function CategoryTransactions() {
           key,
           date,
           day: date.getDate(),
-          dayLabel: date.toLocaleString('en', { weekday: 'short' }),
+          dayLabel: date.toLocaleString('id-ID', { weekday: 'short' }),
           dateStr: `${String(date.getMonth() + 1).padStart(2, '0')}.${date.getFullYear()}`,
           total: 0,
           items: [],
@@ -231,208 +232,147 @@ export default function CategoryTransactions() {
     return [...groups.values()].sort((left, right) => right.date.getTime() - left.date.getTime());
   }, [monthTxs]);
 
-  const periodTitle = selectedMonth.toLocaleString('en', { month: 'short', year: 'numeric' });
+  const periodTitle = selectedMonth.toLocaleString('id-ID', { month: 'long', year: 'numeric' });
   const visual = categoryVisual(category?.name);
   const trendColor = category?.type === 'income' ? 'var(--income)' : 'var(--expense)';
 
   if (loading) {
-    return (
-      <div style={{ display: 'flex', minHeight: '60vh', alignItems: 'center', justifyContent: 'center', color: 'var(--muted)', fontSize: 14 }}>
-        Loading…
-      </div>
-    );
+    return <p className="py-20 text-center text-muted">Memuat…</p>;
   }
 
   if (error || !category) {
     return (
-      <div style={{ display: 'flex', minHeight: '60vh', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 12, padding: 24 }}>
-        <p style={{ color: 'var(--expense)', fontSize: 14, textAlign: 'center' }}>{error ?? 'Category not found'}</p>
+      <div className="flex min-h-[60vh] flex-col items-center justify-center gap-3 p-6">
+        <p role="alert" className="text-center text-sm text-expense">{error ?? 'Kategori tidak ditemukan'}</p>
         <button
+          type="button"
           onClick={() => navigate(-1)}
-          style={{ color: 'var(--accent)', fontSize: 14, fontWeight: 700, background: 'none', border: 'none', cursor: 'pointer' }}
+          className="min-h-11 cursor-pointer rounded-xl bg-brand px-5 text-sm font-bold text-white transition-opacity hover:opacity-90"
         >
-          ← Go back
+          Kembali
         </button>
       </div>
     );
   }
 
+  const sign = category.type === 'income' ? '+' : '−';
+  const stepBtn =
+    'flex h-9 w-9 cursor-pointer items-center justify-center rounded-lg text-muted transition-colors hover:bg-surface-2 hover:text-ink';
+
   return (
-    <div style={{ minHeight: '100%', background: 'var(--bg)' }}>
-      <div style={{ margin: '0 auto', width: '100%', maxWidth: 768, display: 'flex', minHeight: '100%', flexDirection: 'column', position: 'relative' }}>
-        <div
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'flex-start',
-            gap: 10,
-            padding: '10px 16px 8px',
-            background: 'color-mix(in srgb, var(--bg) 84%, transparent)',
-            backdropFilter: 'blur(10px)',
-            WebkitBackdropFilter: 'blur(10px)',
-            borderBottom: '1px solid color-mix(in srgb, var(--line) 75%, transparent)',
-            position: 'sticky',
-            top: 0,
-            zIndex: 10,
-          }}
+    <PageContainer wide>
+      <header className="mb-5 flex flex-wrap items-center gap-3">
+        <button
+          type="button"
+          onClick={() => navigate(-1)}
+          aria-label="Kembali"
+          className="flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-xl border border-line bg-surface text-ink transition-colors hover:border-accent"
         >
-          <button
-            onClick={() => navigate(-1)}
-            style={{
-              width: 36,
-              height: 36,
-              borderRadius: 11,
-              border: '1px solid var(--line)',
-              background: 'var(--bg)',
-              color: 'var(--ink)',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              cursor: 'pointer',
-              flexShrink: 0,
-            }}
+          <ChevronLeftIcon size={20} />
+        </button>
+        <div className="flex min-w-0 flex-1 items-center gap-3">
+          <span
+            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-base font-extrabold"
+            style={{ background: visual.soft, color: visual.color }}
           >
-            <ChevronLeftIcon size={20} />
-          </button>
-
-          <span style={{ minWidth: 0, flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', fontSize: 16, fontWeight: 800, color: 'var(--ink)', letterSpacing: '-.01em', textAlign: 'left' }}>
-            {category.name}
+            {category.name.trim()[0]?.toUpperCase() ?? 'T'}
           </span>
-
-          <div style={{ display: 'flex', alignItems: 'center', gap: 2, flexShrink: 0, marginLeft: 'auto' }}>
-            <button
-              onClick={() => setSelectedMonth((date) => new Date(date.getFullYear(), date.getMonth() - 1, 1))}
-              style={{ width: 30, height: 30, border: 'none', background: 'transparent', color: 'var(--muted)', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', borderRadius: 8 }}
-            >
-              <ChevronLeftIcon />
-            </button>
-            <span style={{ minWidth: 76, textAlign: 'center', fontSize: 13, fontWeight: 700, color: 'var(--ink)', whiteSpace: 'nowrap' }}>{periodTitle}</span>
-            <button
-              onClick={() => setSelectedMonth((date) => new Date(date.getFullYear(), date.getMonth() + 1, 1))}
-              style={{ width: 30, height: 30, border: 'none', background: 'transparent', color: 'var(--muted)', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', borderRadius: 8 }}
-            >
-              <ChevronRightIcon />
-            </button>
+          <div className="min-w-0">
+            <h1 className="truncate text-2xl font-extrabold tracking-tight text-ink">{category.name}</h1>
+            <p className="text-sm font-medium text-muted">{category.type === 'income' ? 'Pemasukan' : 'Pengeluaran'}</p>
           </div>
         </div>
+        <div className="flex items-center rounded-xl border border-line bg-surface p-0.5">
+          <button
+            type="button"
+            aria-label="Bulan sebelumnya"
+            onClick={() => setSelectedMonth((date) => new Date(date.getFullYear(), date.getMonth() - 1, 1))}
+            className={stepBtn}
+          >
+            <ChevronLeftIcon />
+          </button>
+          <span className="min-w-32 text-center text-sm font-bold capitalize text-ink">{periodTitle}</span>
+          <button
+            type="button"
+            aria-label="Bulan berikutnya"
+            onClick={() => setSelectedMonth((date) => new Date(date.getFullYear(), date.getMonth() + 1, 1))}
+            className={stepBtn}
+          >
+            <ChevronRightIcon />
+          </button>
+        </div>
+      </header>
 
-        <div style={{ flex: 1, overflowY: 'auto', paddingBottom: 32 }}>
-          <div style={{ padding: '12px 14px 6px' }}>
-            <div style={{
-              background: 'var(--surface)',
-              border: '1px solid var(--line)',
-              borderRadius: 18,
-              padding: '12px 14px',
-            }}>
-              <div style={{ fontSize: 10, fontWeight: 700, color: 'var(--muted)', textTransform: 'uppercase', letterSpacing: '.06em' }}>
-                Monthly Trend
-              </div>
-
-              <div style={{ display: 'flex', alignItems: 'baseline', gap: 9, marginTop: 4 }}>
-                <span style={{ fontSize: 19, fontWeight: 800, color: 'var(--ink)', letterSpacing: '-.02em' }}>
-                  Rp {statFmt(selectedMonthTotal)}
-                </span>
-                <span style={{
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: 3,
-                  background: trendFlat ? 'var(--surface-2)' : trendUp ? 'var(--income-soft)' : 'var(--expense-soft)',
-                  color: trendFlat ? 'var(--muted)' : trendUp ? 'var(--income)' : 'var(--expense)',
-                  padding: '3px 8px',
-                  borderRadius: 999,
-                  fontSize: 11,
-                  fontWeight: 700,
-                }}>
-                  {trendFlat ? '—' : `${trendUp ? '+' : '−'}${Math.round(Math.abs(trendPct))}%`}
-                </span>
-              </div>
-              <div style={{ marginTop: 1, fontSize: 10, color: 'var(--muted)', fontWeight: 600 }}>vs last month</div>
-
-              <div style={{ marginTop: 10 }}>
-                <CategoryBarChart stats={monthStats} color={trendColor} />
-              </div>
-            </div>
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-12 lg:items-start">
+        <section aria-label="Tren bulanan" className="rounded-[var(--radius-card)] border border-line bg-surface p-5 shadow-[var(--shadow-card)] lg:sticky lg:top-4 lg:col-span-5">
+          <h2 className="text-xs font-bold uppercase tracking-wider text-muted">Tren bulanan</h2>
+          <div className="mt-2 flex flex-wrap items-center gap-3">
+            <span className="text-3xl font-extrabold tracking-tight tabular-nums text-ink">Rp {statFmt(selectedMonthTotal)}</span>
+            <span
+              className={`rounded-full px-2.5 py-1 text-xs font-bold ${
+                trendFlat ? 'bg-surface-2 text-muted' : trendUp ? 'bg-income-soft text-income' : 'bg-expense-soft text-expense'
+              }`}
+            >
+              {trendFlat ? '—' : `${trendUp ? '+' : '−'}${Math.round(Math.abs(trendPct))}%`}
+            </span>
           </div>
+          <p className="text-xs font-medium text-muted">dibanding bulan lalu</p>
+          <div className="mt-4">
+            <CategoryBarChart stats={monthStats} color={trendColor} />
+          </div>
+        </section>
 
-          <div>
-            {dayGroups.length === 0 ? (
-              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 56, color: 'var(--muted)', fontSize: 14 }}>
-                No transactions this month
-              </div>
-            ) : (
-              dayGroups.map((group) => (
-                <div key={group.key}>
-                  <div
-                    style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: 7,
-                      padding: '11px 16px 9px',
-                      background: 'var(--surface-2)',
-                      borderBottom: '1px solid var(--line)',
-                    }}
-                  >
-                    <span style={{ minWidth: 22, fontSize: 15, fontWeight: 800, color: 'var(--ink)', lineHeight: 1 }}>
-                      {String(group.day).padStart(2, '0')}
-                    </span>
-                    <span style={{ flexShrink: 0, borderRadius: 5, background: 'var(--accent)', color: '#fff', padding: '2px 6px', fontSize: 9, fontWeight: 700 }}>
-                      {group.dayLabel}
-                    </span>
-                    <span style={{ flex: 1, fontSize: 10.5, color: 'var(--muted)', fontWeight: 600 }}>{group.dateStr}</span>
-                    <span style={{ whiteSpace: 'nowrap', fontSize: 11, fontWeight: 700, color: trendColor }}>
-                      {category.type === 'income' ? '+' : '−'}Rp {statFmt(group.total)}
-                    </span>
-                  </div>
+        <section aria-label="Transaksi" className="flex flex-col gap-3 lg:col-span-7">
+          {dayGroups.length === 0 ? (
+            <div className="rounded-[var(--radius-card)] border border-line bg-surface p-8 text-center shadow-[var(--shadow-card)]">
+              <h2 className="text-lg font-extrabold text-ink">Belum ada transaksi</h2>
+              <p className="mt-2 text-sm text-muted">Tidak ada transaksi {category.name} di bulan ini. Coba bulan lain.</p>
+            </div>
+          ) : (
+            dayGroups.map((group) => (
+              <div key={group.key} className="overflow-hidden rounded-[var(--radius-card)] border border-line bg-surface shadow-[var(--shadow-card)]">
+                <div className="flex items-center gap-2.5 border-b border-line bg-surface-2 px-4 py-2.5">
+                  <span className="min-w-7 text-lg font-extrabold leading-none tabular-nums text-ink">{String(group.day).padStart(2, '0')}</span>
+                  <span className="shrink-0 rounded-md bg-brand px-2 py-0.5 text-xs font-bold text-white">{group.dayLabel}</span>
+                  <span className="flex-1 text-xs font-medium text-muted tabular-nums">{group.dateStr}</span>
+                  <span className="whitespace-nowrap text-sm font-bold tabular-nums" style={{ color: trendColor }}>
+                    {sign}Rp {statFmt(group.total)}
+                  </span>
+                </div>
 
+                <ul>
                   {group.items.map((transaction) => {
                     const label = truncateNote(transaction.note) || transaction.merchant || category.name;
-                    const sublabel = accountName(transaction.account_id);
-
                     return (
-                      <div
-                        key={transaction.id}
-                        style={{ display: 'flex', alignItems: 'flex-start', gap: 11, padding: '11px 16px', borderBottom: '1px solid var(--line)', cursor: 'pointer' }}
-                        onClick={() => navigate(`/transactions/${transaction.id}/edit`)}
-                      >
-                        <div
-                          style={{
-                            width: 38,
-                            height: 38,
-                            borderRadius: 11,
-                            background: visual.soft,
-                            color: visual.color,
-                            display: 'flex',
-                            alignItems: 'center',
-                            justifyContent: 'center',
-                            flexShrink: 0,
-                            fontWeight: 700,
-                            fontSize: 14,
-                          }}
+                      <li key={transaction.id} className="border-b border-line last:border-b-0">
+                        <button
+                          type="button"
+                          onClick={() => navigate(`/transactions/${transaction.id}/edit`)}
+                          className="flex w-full cursor-pointer items-center gap-3 px-4 py-3 text-left transition-colors hover:bg-surface-2"
                         >
-                          {category.name.trim()[0]?.toUpperCase() ?? 'T'}
-                        </div>
-
-                        <div style={{ flex: 1, minWidth: 0 }}>
-                          <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--ink)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                            {label}
-                          </div>
-                          <div style={{ fontSize: 10.5, fontWeight: 600, color: 'var(--muted)' }}>{sublabel}</div>
-                        </div>
-
-                        <div style={{ textAlign: 'right', flexShrink: 0 }}>
-                          <div style={{ fontSize: 13, fontWeight: 800, color: trendColor }}>
-                            {category.type === 'income' ? '+' : '−'}Rp {statFmt(transaction.amount)}
-                          </div>
-                        </div>
-                      </div>
+                          <span
+                            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-sm font-extrabold"
+                            style={{ background: visual.soft, color: visual.color }}
+                          >
+                            {category.name.trim()[0]?.toUpperCase() ?? 'T'}
+                          </span>
+                          <span className="min-w-0 flex-1">
+                            <span className="block truncate text-sm font-bold text-ink">{label}</span>
+                            <span className="block truncate text-xs font-medium text-muted">{accountName(transaction.account_id)}</span>
+                          </span>
+                          <span className="shrink-0 text-sm font-extrabold tabular-nums" style={{ color: trendColor }}>
+                            {sign}Rp {statFmt(transaction.amount)}
+                          </span>
+                        </button>
+                      </li>
                     );
                   })}
-                </div>
-              ))
-            )}
-          </div>
-        </div>
+                </ul>
+              </div>
+            ))
+          )}
+        </section>
       </div>
-    </div>
+    </PageContainer>
   );
 }

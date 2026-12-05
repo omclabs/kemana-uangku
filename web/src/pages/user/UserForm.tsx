@@ -1,50 +1,19 @@
-import { useEffect, useState, type CSSProperties, type FormEvent, type ReactNode } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import PageContainer from '../../components/PageContainer';
 import PageHeader from '../../components/PageHeader';
 import StyledSelect from '../../components/StyledSelect';
+import ToggleSwitch from '../../components/ToggleSwitch';
+import Button from '../../components/Button';
+import Field from '../../components/Field';
+import { inputClass } from '../../components/fieldClass';
 import { ApiError, apiFetch, getUser, setStoredUser } from '../../lib/api';
 import type { Account, Role, User, UserInput } from '../../lib/types';
 
-const inputStyle: CSSProperties = {
-  width: '100%',
-  boxSizing: 'border-box',
-  background: 'var(--surface)',
-  border: '1px solid var(--line)',
-  borderRadius: 14,
-  padding: '12px 14px',
-  fontSize: 15,
-  color: 'var(--ink)',
-  fontFamily: 'inherit',
-  outline: 'none',
-};
-
-function Field({ label, children, hint }: { label: string; children: ReactNode; hint?: string }) {
-  return (
-    <div>
-      <label
-        style={{
-          display: 'block',
-          fontSize: 11.5,
-          fontWeight: 700,
-          color: 'var(--muted)',
-          letterSpacing: '.05em',
-          textTransform: 'uppercase',
-          marginBottom: 7,
-        }}
-      >
-        {label}
-      </label>
-      {children}
-      {hint && <p style={{ margin: '5px 0 0', fontSize: 12, color: 'var(--muted)' }}>{hint}</p>}
-    </div>
-  );
-}
-
 const roleOptions = [
-  { value: 'admin', label: 'Admin', hint: 'Can manage users and all app data' },
-  { value: 'user', label: 'User', hint: 'Can use the app but cannot manage users' },
-  { value: 'reimbursement', label: 'Reimbursement', hint: 'Limited to dashboard, transactions, password, and logout' },
+  { value: 'admin', label: 'Admin', hint: 'Bisa mengelola pengguna dan semua data aplikasi' },
+  { value: 'user', label: 'Pengguna', hint: 'Bisa memakai aplikasi tetapi tidak bisa mengelola pengguna' },
+  { value: 'reimbursement', label: 'Reimbursement', hint: 'Terbatas ke dashboard, transaksi, kata sandi, dan keluar' },
 ];
 
 export default function UserForm() {
@@ -82,7 +51,7 @@ export default function UserForm() {
           setAssignedAccountIds(user.assigned_account_ids ?? []);
         }
       } catch (err) {
-        if (!cancelled) setError(err instanceof ApiError ? err.message : 'Failed to load user');
+        if (!cancelled) setError(err instanceof ApiError ? err.message : 'Gagal memuat pengguna');
       } finally {
         if (!cancelled) setLoading(false);
       }
@@ -142,87 +111,58 @@ export default function UserForm() {
       }
       navigate('/config/users');
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : 'Failed to save user');
+      setError(err instanceof ApiError ? err.message : 'Gagal menyimpan pengguna');
     } finally {
       setSaving(false);
     }
   }
 
   if (loading) {
-    return <p style={{ padding: 32, textAlign: 'center', color: 'var(--muted)' }}>Loading…</p>;
+    return <p className="p-10 text-center text-muted">Memuat…</p>;
   }
 
   const visibleCreditCards = creditCards.filter((account) => account.is_active === 1);
 
   return (
-    <PageContainer>
+    <PageContainer wide>
       <PageHeader
-        title={isEdit ? 'Edit User' : 'Add User'}
+        title={isEdit ? 'Ubah Pengguna' : 'Tambah Pengguna'}
         backTo="/config/users"
-        info={isEdit ? 'Update access and role details.' : 'Create a new app user.'}
+        info={isEdit ? 'Ubah akses dan peran pengguna.' : 'Buat pengguna aplikasi baru.'}
       />
 
-      <form onSubmit={handleSubmit}>
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
-          <Field label="Username">
-            <input
-              value={username}
-              onChange={(event) => setUsername(event.target.value)}
-              required
-              style={inputStyle}
-              onFocus={(event) => { event.currentTarget.style.borderColor = 'var(--accent)'; }}
-              onBlur={(event) => { event.currentTarget.style.borderColor = 'var(--line)'; }}
-            />
+      <div className="mx-auto w-full max-w-xl">
+        <form
+          onSubmit={handleSubmit}
+          className="space-y-5 rounded-[var(--radius-card)] border border-line bg-surface p-5 shadow-[var(--shadow-card)] sm:p-6"
+        >
+          <Field label="Username" htmlFor="username">
+            <input id="username" className={inputClass} value={username} onChange={(e) => setUsername(e.target.value)} autoComplete="off" required />
           </Field>
 
-          <Field label="Email">
-            <input
-              type="email"
-              value={email}
-              onChange={(event) => setEmail(event.target.value)}
-              required
-              style={inputStyle}
-              onFocus={(event) => { event.currentTarget.style.borderColor = 'var(--accent)'; }}
-              onBlur={(event) => { event.currentTarget.style.borderColor = 'var(--line)'; }}
-            />
+          <Field label="Email" htmlFor="email">
+            <input id="email" type="email" className={inputClass} value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="off" required />
           </Field>
 
-          <Field label="Role">
-            <StyledSelect
-              value={role}
-              options={roleOptions}
-              onChange={(value) => setRole(value as Role)}
-            />
+          <Field label="Peran">
+            <StyledSelect value={role} options={roleOptions} onChange={(value) => setRole(value as Role)} />
           </Field>
 
           {role === 'reimbursement' && (
-            <Field label="Assigned Credit Cards" hint="These cards define the only account scope available to the user.">
-              <div
-                style={{
-                  display: 'flex',
-                  flexDirection: 'column',
-                  gap: 10,
-                }}
-              >
+            <Field label="Kartu kredit yang ditugaskan" hint="Kartu ini menentukan satu-satunya akun yang bisa diakses pengguna.">
+              <div className="flex flex-col gap-2">
                 {visibleCreditCards.map((account) => {
                   const checked = assignedAccountIds.includes(account.id);
                   return (
                     <label
                       key={account.id}
-                      style={{
-                        display: 'flex',
-                        alignItems: 'center',
-                        gap: 10,
-                        border: '1px solid var(--line)',
-                        borderRadius: 14,
-                        padding: '12px 14px',
-                        background: checked ? 'color-mix(in srgb, var(--accent) 8%, var(--surface))' : 'var(--surface)',
-                        color: 'var(--ink)',
-                        cursor: 'pointer',
-                      }}
+                      className={`flex min-h-14 cursor-pointer items-center gap-3 rounded-xl border px-4 py-2.5 transition-colors ${
+                        checked ? 'border-accent bg-surface-2' : 'border-line bg-surface hover:border-accent'
+                      }`}
                     >
                       <input
                         type="checkbox"
+                        className="h-5 w-5 shrink-0 accent-[var(--brand)]"
                         checked={checked}
                         onChange={(event) => {
                           setAssignedAccountIds((current) => (
@@ -232,77 +172,61 @@ export default function UserForm() {
                           ));
                         }}
                       />
-                      <span style={{ flex: 1 }}>
-                        <span style={{ display: 'block', fontWeight: 700 }}>{account.name}</span>
-                        <span style={{ display: 'block', fontSize: 12, color: 'var(--muted)' }}>
-                          Billing date {account.billing_date ?? '-'}
-                        </span>
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate text-sm font-bold text-ink">{account.name}</span>
+                        <span className="block text-xs font-medium text-muted">Tanggal tagihan {account.billing_date ?? '-'}</span>
                       </span>
                     </label>
                   );
                 })}
                 {visibleCreditCards.length === 0 && (
-                  <p style={{ margin: 0, fontSize: 12.5, color: 'var(--muted)' }}>
-                    No active credit card accounts available.
-                  </p>
+                  <p className="text-sm text-muted">Belum ada akun kartu kredit aktif.</p>
                 )}
               </div>
             </Field>
           )}
 
           <Field
-            label={isEdit ? 'New Password' : 'Password'}
-            hint={isEdit ? 'Leave empty to keep the current password.' : 'Minimum 8 characters.'}
+            label={isEdit ? 'Kata sandi baru' : 'Kata sandi'}
+            htmlFor="user-password"
+            hint={isEdit ? 'Kosongkan jika tidak ingin mengubah kata sandi.' : 'Minimal 8 karakter.'}
           >
             <input
+              id="user-password"
               type="password"
+              autoComplete="new-password"
+              className={inputClass}
               value={password}
-              onChange={(event) => setPassword(event.target.value)}
+              onChange={(e) => setPassword(e.target.value)}
               required={!isEdit}
               minLength={8}
-              style={inputStyle}
-              onFocus={(event) => { event.currentTarget.style.borderColor = 'var(--accent)'; }}
-              onBlur={(event) => { event.currentTarget.style.borderColor = 'var(--line)'; }}
             />
           </Field>
 
           {isEdit && (
-            <Field label="Status">
-              <label style={{ display: 'flex', alignItems: 'center', gap: 10, color: 'var(--ink)' }}>
-                <input
-                  type="checkbox"
-                  checked={isActive}
-                  onChange={(event) => setIsActive(event.target.checked)}
-                />
-                Active user
-              </label>
-            </Field>
+            <div className="flex items-start justify-between gap-4 rounded-xl border border-line bg-surface-2 px-4 py-3">
+              <div className="min-w-0">
+                <p className="text-sm font-bold text-ink">Aktif</p>
+                <p className="mt-1 text-xs font-medium text-muted">Pengguna nonaktif tidak bisa masuk ke aplikasi.</p>
+              </div>
+              <ToggleSwitch checked={isActive} onChange={setIsActive} />
+            </div>
           )}
 
-          {error && <p style={{ margin: 0, fontSize: 13, color: 'var(--expense)' }}>{error}</p>}
+          {error && (
+            <div role="alert" className="rounded-xl bg-expense-soft px-3.5 py-2.5 text-sm font-medium text-expense">{error}</div>
+          )}
 
-          <button
-            type="submit"
-            disabled={saving}
-            style={{
-              width: '100%',
-              border: 'none',
-              borderRadius: 18,
-              padding: '14px 16px',
-              background: 'linear-gradient(135deg, var(--accent), var(--accent-2))',
-              color: '#fff',
-              fontFamily: 'inherit',
-              fontSize: 14.5,
-              fontWeight: 700,
-              cursor: saving ? 'wait' : 'pointer',
-              boxShadow: '0 10px 20px -10px var(--accent)',
-              opacity: saving ? 0.7 : 1,
-            }}
-          >
-            {saving ? 'Saving…' : isEdit ? 'Save changes' : 'Add user'}
-          </button>
-        </div>
-      </form>
+          <div className="flex flex-col gap-3 pt-1 sm:flex-row-reverse">
+            <Button type="submit" block disabled={saving}>
+              {saving ? 'Menyimpan…' : isEdit ? 'Simpan perubahan' : 'Tambah pengguna'}
+            </Button>
+            <Button variant="secondary" block onClick={() => navigate('/config/users')}>
+              Batal
+            </Button>
+          </div>
+        </form>
+      </div>
     </PageContainer>
   );
 }

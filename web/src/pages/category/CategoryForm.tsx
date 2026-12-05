@@ -7,6 +7,9 @@ import { ApiError, apiFetch } from '../../lib/api';
 import { categoryVisual, initial } from '../../lib/categories';
 import { CATEGORY_TYPES, type Category, type CategoryInput, type CategoryType } from '../../lib/types';
 import PageContainer from '../../components/PageContainer';
+import Button from '../../components/Button';
+import Field from '../../components/Field';
+import { inputClass } from '../../components/fieldClass';
 
 export default function CategoryForm() {
   const { id } = useParams<{ id: string }>();
@@ -47,7 +50,7 @@ export default function CategoryForm() {
         }
       } catch (err) {
         if (!cancelled) {
-          setError(err instanceof ApiError ? err.message : 'Failed to load category');
+          setError(err instanceof ApiError ? err.message : 'Gagal memuat kategori');
         }
       } finally {
         if (!cancelled) setLoading(false);
@@ -81,17 +84,17 @@ export default function CategoryForm() {
       }
       navigate('/config/categories');
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : 'Failed to save category');
+      setError(err instanceof ApiError ? err.message : 'Gagal menyimpan kategori');
     } finally {
       setSaving(false);
     }
   }
 
   if (loading) {
-    return <p className="p-4 text-center text-muted">Loading...</p>;
+    return <p className="p-10 text-center text-muted">Memuat…</p>;
   }
 
-  const byName = (left: Category, right: Category) => left.name.localeCompare(right.name, undefined, { sensitivity: 'base' });
+  const byName = (left: Category, right: Category) => left.name.localeCompare(right.name, 'id', { sensitivity: 'base' });
   const visibleCategories = categories.filter(
     (c) => c.id !== 'cat-transfer' && c.id !== 'cat-admin'
   );
@@ -99,17 +102,18 @@ export default function CategoryForm() {
     (c) => c.parent_id === null && c.id !== id && c.is_active === 1
   ).sort(byName);
   const parentOptions = topLevelCategories.filter((c) => c.type === type).sort(byName);
+  const typeLabel = (categoryType: CategoryType) => (categoryType === 'income' ? 'Pemasukan' : 'Pengeluaran');
   const typeOptions = CATEGORY_TYPES.map((categoryType) => ({
     value: categoryType,
-    label: categoryType.charAt(0).toUpperCase() + categoryType.slice(1),
-    hint: categoryType === 'income' ? 'Money coming in' : 'Money going out',
+    label: typeLabel(categoryType),
+    hint: categoryType === 'income' ? 'Uang masuk' : 'Uang keluar',
   }));
   const parentSelectOptions = [
-    { value: '', label: 'None (top-level)', hint: 'Create this as a main category' },
+    { value: '', label: 'Tanpa induk (kategori utama)', hint: 'Buat sebagai kategori utama' },
     ...parentOptions.map((category) => ({
       value: category.id,
       label: category.name,
-      hint: category.type.charAt(0).toUpperCase() + category.type.slice(1),
+      hint: typeLabel(category.type),
     })),
   ];
   const children = visibleCategories.filter((c) => c.parent_id === id).sort(byName);
@@ -117,150 +121,138 @@ export default function CategoryForm() {
   const previewVisual = categoryVisual(name || type);
 
   return (
-    <PageContainer>
+    <PageContainer wide>
       <PageHeader
-        title={isEdit ? 'Edit Category' : 'Add Category'}
+        title={isEdit ? 'Ubah Kategori' : 'Tambah Kategori'}
         backTo="/config/categories"
       />
 
-      <div className="mb-4 flex items-center gap-3 rounded-2xl border border-line bg-surface p-3 shadow-[0_4px_16px_-6px_rgba(60,45,110,.12)]">
-        <span
-          className="flex h-[42px] w-[42px] shrink-0 items-center justify-center rounded-[13px] text-[15px] font-bold"
-          style={{ background: previewVisual.soft, color: previewVisual.color }}
-        >
-          {initial(name || type)}
-        </span>
-        <div className="min-w-0">
-          <p className="truncate font-medium text-ink">{name || 'New category'}</p>
-          <p className="text-xs capitalize text-muted">{type}</p>
-        </div>
-      </div>
-
-      <form onSubmit={handleSubmit} className="space-y-4">
-        <div>
-          <label className="mb-1 block text-sm font-medium text-muted" htmlFor="name">
-            Name
-          </label>
-          <input
-            id="name"
-            className="w-full rounded-2xl border border-line bg-surface px-3 py-2 text-base text-ink"
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-            required
-          />
-        </div>
-
-        <div>
-          <label className="mb-1 block text-sm font-medium text-muted" htmlFor="type">
-            Type
-          </label>
-          <StyledSelect
-            value={type}
-            options={typeOptions}
-            disabled={Boolean(parentId)}
-            onChange={(nextValue) => setType(nextValue as CategoryType)}
-          />
-          {parentId && (
-            <p className="mt-1 text-xs text-muted">Matches parent category&apos;s type.</p>
-          )}
-        </div>
-
-        <div>
-          <label className="mb-1 block text-sm font-medium text-muted" htmlFor="parent">
-            Parent category (optional)
-          </label>
-          <StyledSelect
-            value={parentId}
-            options={parentSelectOptions}
-            onChange={setParentId}
-          />
-        </div>
-
-        {type === 'expense' && (
-          <div>
-            <label className="mb-1 block text-sm font-medium text-muted" htmlFor="budget-monthly">
-              Default monthly budget
-            </label>
-            <input
-              id="budget-monthly"
-              type="number"
-              min="0"
-              step="1"
-              className="w-full rounded-2xl border border-line bg-surface px-3 py-2 text-base text-ink"
-              value={budgetMonthly}
-              onChange={(e) => setBudgetMonthly(e.target.value)}
-            />
-            <p className="mt-1 text-xs text-muted">
-              Used as the starting value when a month has no saved budget yet.
-            </p>
-          </div>
-        )}
-
-        {isEdit && (
-          <div className="rounded-2xl border border-line bg-surface px-4 py-3">
-            <div className="flex items-start justify-between gap-4">
-              <div className="min-w-0">
-                <p className="text-sm font-semibold text-ink">Active</p>
-                <p className="mt-1 text-xs text-muted">
-                  Inactive categories stay in history but cannot be used for new transactions.
-                </p>
-              </div>
-              <ToggleSwitch checked={isActive} onChange={setIsActive} disabled={hasActiveChildren} />
-            </div>
-            {hasActiveChildren && (
-              <p className="mt-1 text-xs text-muted">
-                Cannot change: category has active sub-categories.
-              </p>
-            )}
-          </div>
-        )}
-
-        {error && <p className="text-sm text-expense">{error}</p>}
-
-        <div className="pt-2">
-          <button
-            type="submit"
-            disabled={saving}
-            className="w-full rounded-2xl bg-gradient-to-br from-accent to-accent-2 px-4 py-3 text-sm font-semibold text-white shadow-[0_8px_20px_-6px_var(--accent)] disabled:opacity-50"
+      <div className="mx-auto w-full max-w-xl">
+        <div className="mb-4 flex items-center gap-3 rounded-2xl border border-line bg-surface p-4 shadow-[var(--shadow-card)]">
+          <span
+            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-base font-extrabold"
+            style={{ background: previewVisual.soft, color: previewVisual.color }}
           >
-            {saving ? 'Saving…' : isEdit ? 'Save changes' : 'Add category'}
-          </button>
+            {initial(name || type)}
+          </span>
+          <div className="min-w-0">
+            <p className="truncate text-sm font-bold text-ink">{name || 'Kategori baru'}</p>
+            <p className="text-xs font-medium text-muted">{typeLabel(type)}</p>
+          </div>
         </div>
-      </form>
 
-      {isEdit && children.length > 0 && (
-        <div className="mt-6">
-          <h2 className="mb-2 text-sm font-semibold uppercase tracking-wide text-muted">
-            Sub-categories
-          </h2>
-          <ul className="space-y-2">
-            {children.map((child) => (
-              <li key={child.id}>
-                <Link
-                  to={`/config/categories/${child.id}/edit`}
-                  className="block rounded-2xl bg-surface p-3 shadow-[0_4px_16px_-6px_rgba(60,45,110,.12)] hover:bg-surface-2"
-                >
-                  <div className="flex items-center gap-3">
-                    <span
-                      className="flex h-[42px] w-[42px] shrink-0 items-center justify-center rounded-[13px] text-[15px] font-bold"
-                      style={{
-                        background: categoryVisual(child.name).soft,
-                        color: categoryVisual(child.name).color,
-                      }}
+        <form
+          onSubmit={handleSubmit}
+          className="space-y-5 rounded-[var(--radius-card)] border border-line bg-surface p-5 shadow-[var(--shadow-card)] sm:p-6"
+        >
+          <Field label="Nama" htmlFor="name">
+            <input
+              id="name"
+              className={inputClass}
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              placeholder="contoh: Makan siang"
+              required
+            />
+          </Field>
+
+          <Field label="Jenis" hint={parentId ? 'Mengikuti jenis kategori induk.' : undefined}>
+            <StyledSelect
+              value={type}
+              options={typeOptions}
+              disabled={Boolean(parentId)}
+              onChange={(nextValue) => setType(nextValue as CategoryType)}
+            />
+          </Field>
+
+          <Field label="Kategori induk (opsional)">
+            <StyledSelect value={parentId} options={parentSelectOptions} onChange={setParentId} />
+          </Field>
+
+          {type === 'expense' && (
+            <Field
+              label="Anggaran bulanan bawaan"
+              htmlFor="budget-monthly"
+              hint="Dipakai sebagai nilai awal saat sebuah bulan belum punya anggaran."
+            >
+              <input
+                id="budget-monthly"
+                type="number"
+                min="0"
+                step="1"
+                inputMode="numeric"
+                className={`${inputClass} tabular-nums`}
+                value={budgetMonthly}
+                onChange={(e) => setBudgetMonthly(e.target.value)}
+              />
+            </Field>
+          )}
+
+          {isEdit && (
+            <div className="rounded-xl border border-line bg-surface-2 px-4 py-3">
+              <div className="flex items-start justify-between gap-4">
+                <div className="min-w-0">
+                  <p className="text-sm font-bold text-ink">Aktif</p>
+                  <p className="mt-1 text-xs font-medium text-muted">
+                    Kategori nonaktif tetap ada di riwayat tetapi tidak bisa dipakai untuk transaksi baru.
+                  </p>
+                </div>
+                <ToggleSwitch checked={isActive} onChange={setIsActive} disabled={hasActiveChildren} />
+              </div>
+              {hasActiveChildren && (
+                <p className="mt-2 text-xs font-medium text-muted">
+                  Tidak bisa diubah: kategori ini masih punya sub-kategori aktif.
+                </p>
+              )}
+            </div>
+          )}
+
+          {error && (
+            <div role="alert" className="rounded-xl bg-expense-soft px-3.5 py-2.5 text-sm font-medium text-expense">
+              {error}
+            </div>
+          )}
+
+          <div className="flex flex-col gap-3 pt-1 sm:flex-row-reverse">
+            <Button type="submit" block disabled={saving}>
+              {saving ? 'Menyimpan…' : isEdit ? 'Simpan perubahan' : 'Tambah kategori'}
+            </Button>
+            <Button variant="secondary" block onClick={() => navigate('/config/categories')}>
+              Batal
+            </Button>
+          </div>
+        </form>
+
+        {isEdit && children.length > 0 && (
+          <section className="mt-6" aria-label="Sub-kategori">
+            <h2 className="mb-3 text-base font-extrabold text-ink">Sub-kategori</h2>
+            <ul className="overflow-hidden rounded-[var(--radius-card)] border border-line bg-surface shadow-[var(--shadow-card)]">
+              {children.map((child) => {
+                const visual = categoryVisual(child.name);
+                return (
+                  <li key={child.id} className="border-b border-line last:border-b-0">
+                    <Link
+                      to={`/config/categories/${child.id}/edit`}
+                      className="flex min-h-14 items-center gap-3 px-4 py-2.5 transition-colors hover:bg-surface-2"
                     >
-                      {initial(child.name)}
-                    </span>
-                    <div className="min-w-0">
-                      <p className="truncate font-medium text-ink">{child.name}</p>
-                      {child.is_active === 0 && <p className="text-xs text-muted">Inactive</p>}
-                    </div>
-                  </div>
-                </Link>
-              </li>
-            ))}
-          </ul>
-        </div>
-      )}
+                      <span
+                        className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-sm font-extrabold"
+                        style={{ background: visual.soft, color: visual.color }}
+                      >
+                        {initial(child.name)}
+                      </span>
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate text-sm font-bold text-ink">{child.name}</span>
+                        {child.is_active === 0 && <span className="block text-xs font-medium text-muted">Nonaktif</span>}
+                      </span>
+                    </Link>
+                  </li>
+                );
+              })}
+            </ul>
+          </section>
+        )}
+      </div>
     </PageContainer>
   );
 }

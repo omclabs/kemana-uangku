@@ -1,6 +1,10 @@
 import { useEffect, useMemo, useState, type ChangeEvent, type FormEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
 import PageContainer from '../../components/PageContainer';
+import PageHeader from '../../components/PageHeader';
+import StyledSelect from '../../components/StyledSelect';
+import Field from '../../components/Field';
+import { inputClass } from '../../components/fieldClass';
 import { ApiError, apiFetch } from '../../lib/api';
 import { byName, isLeafExpenseCategory } from '../../lib/transaction-import-helpers';
 import { fromDateInput, toDateInput } from '../../lib/date';
@@ -11,12 +15,15 @@ import type {
   ReceiptImportDraft,
   ReceiptImportDraftItem,
 } from '../../lib/types';
+import Button from '../../components/Button';
 
 const formatter = new Intl.NumberFormat('id-ID', {
   style: 'currency',
   currency: 'IDR',
   maximumFractionDigits: 0,
 });
+
+const KIND_LABEL: Record<string, string> = { item: 'Barang', voucher: 'Voucher', manual: 'Manual' };
 
 function rowIsValid(row: ReceiptImportDraftItem): boolean {
   if (!row.included) return true;
@@ -49,7 +56,7 @@ export default function TransactionReceiptImport() {
       })
       .catch((err) => {
         if (!cancelled) {
-          setError(err instanceof ApiError ? err.message : 'Failed to load import form');
+          setError(err instanceof ApiError ? err.message : 'Gagal memuat formulir impor');
         }
       })
       .finally(() => {
@@ -124,11 +131,11 @@ export default function TransactionReceiptImport() {
     setError(null);
 
     if (!accountId) {
-      setError('Select an account first.');
+      setError('Pilih akun dulu.');
       return;
     }
     if (!csvFile) {
-      setError('Choose one CSV file.');
+      setError('Pilih satu file CSV.');
       return;
     }
 
@@ -143,7 +150,7 @@ export default function TransactionReceiptImport() {
       });
       setDraft(result);
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : 'Failed to parse receipt');
+      setError(err instanceof ApiError ? err.message : 'Gagal membaca struk');
     } finally {
       setUploading(false);
     }
@@ -154,11 +161,11 @@ export default function TransactionReceiptImport() {
     setError(null);
 
     if (includedCount === 0) {
-      setError('Include at least one row before submit.');
+      setError('Sertakan minimal satu baris sebelum mengimpor.');
       return;
     }
     if (hasInvalidIncludedRow) {
-      setError('Fix invalid included rows before submit.');
+      setError('Perbaiki baris yang belum valid sebelum mengimpor.');
       return;
     }
 
@@ -174,126 +181,102 @@ export default function TransactionReceiptImport() {
       });
       navigate('/transactions');
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : 'Failed to import receipt');
+      setError(err instanceof ApiError ? err.message : 'Gagal mengimpor struk');
     } finally {
       setSaving(false);
     }
   }
 
   if (loading) {
-    return <p className="p-4 text-center text-muted">Loading...</p>;
+    return <p className="p-10 text-center text-muted">Memuat…</p>;
   }
 
+  const accountOptions = sortedAccounts.map((account) => ({ value: account.id, label: account.name }));
+  const categoryOptions = expenseCategories.map((category) => ({ value: category.id, label: category.name }));
+
   return (
-    <PageContainer>
-      <div
-        className="mb-5 flex items-center justify-between gap-3"
-        style={{
-          position: 'sticky',
-          top: 0,
-          zIndex: 15,
-          padding: '10px 0 12px',
-          background: 'color-mix(in srgb, var(--bg) 84%, transparent)',
-          backdropFilter: 'blur(10px)',
-          WebkitBackdropFilter: 'blur(10px)',
-          borderBottom: '1px solid color-mix(in srgb, var(--line) 75%, transparent)',
-        }}
-      >
-        <div>
-          <h1 className="text-xl font-semibold text-ink">Import Receipt</h1>
-          <p className="text-sm text-muted">Upload one CSV file, review the rows, then commit the final expenses.</p>
-        </div>
-        <button
-          type="button"
-          onClick={() => navigate('/transactions')}
-          className="rounded-2xl border border-line px-3 py-2 text-sm font-medium text-muted"
+    <PageContainer wide>
+      <PageHeader
+        title="Impor Struk"
+        backTo="/transactions"
+        info="Unggah satu file CSV hasil struk, periksa barisnya, lalu simpan sebagai pengeluaran."
+      />
+
+      <div className="mx-auto w-full max-w-xl space-y-5">
+        <form
+          onSubmit={handleParse}
+          className="space-y-5 rounded-[var(--radius-card)] border border-line bg-surface p-5 shadow-[var(--shadow-card)] sm:p-6"
         >
-          Cancel
-        </button>
-      </div>
-
-      <form onSubmit={handleParse} className="space-y-4 rounded-[24px] border border-line bg-surface p-4 shadow-[0_8px_26px_-18px_rgba(43,39,51,.35)]">
-        <div className="grid gap-4 md:grid-cols-[1fr_auto]">
-          <div>
-            <label className="mb-1 block text-sm font-medium text-muted" htmlFor="account_id">
-              Account
-            </label>
-            <select
-              id="account_id"
+          <Field label="Akun">
+            <StyledSelect
               value={accountId}
-              onChange={(event) => setAccountId(event.target.value)}
-              className="w-full rounded-2xl border border-line bg-surface-2 px-3 py-2 text-base text-ink"
-            >
-              <option value="">Select account</option>
-              {sortedAccounts.map((account) => (
-                <option key={account.id} value={account.id}>
-                  {account.name}
-                </option>
-              ))}
-            </select>
-          </div>
+              options={accountOptions}
+              placeholder="Pilih akun"
+              onChange={(value) => setAccountId(value)}
+            />
+          </Field>
 
-          <div>
-            <label className="mb-1 block text-sm font-medium text-muted" htmlFor="receipt">
-              CSV file
-            </label>
+          <Field label="File CSV" htmlFor="receipt">
             <input
               id="receipt"
               type="file"
               accept=".csv,text/csv"
               onChange={(event: ChangeEvent<HTMLInputElement>) => setCsvFile(event.target.files?.[0] ?? null)}
-              className="block w-full rounded-2xl border border-line bg-surface-2 px-3 py-2 text-sm text-ink file:mr-3 file:rounded-xl file:border-0 file:bg-accent file:px-3 file:py-2 file:text-sm file:font-semibold file:text-white"
+              className="block min-h-12 w-full rounded-xl border border-line bg-surface-2 px-3 py-2 text-sm text-ink file:mr-3 file:min-h-8 file:cursor-pointer file:rounded-lg file:border-0 file:bg-brand file:px-3 file:py-1.5 file:text-sm file:font-bold file:text-white"
             />
-          </div>
-        </div>
+          </Field>
 
-        <div>
-          <p className="text-sm font-medium text-ink">CSV format</p>
-          <pre className="mt-2 overflow-x-auto rounded-2xl border border-line bg-surface-2 p-3 text-xs text-ink">{`note,amount,date,category_id,included,kind
+          <div>
+            <p className="text-sm font-bold text-ink">Format CSV</p>
+            <pre className="mt-2 overflow-x-auto rounded-xl border border-line bg-surface-2 p-3 text-xs text-ink">{`note,amount,date,category_id,included,kind
 Nasi goreng,30000,2026-06-16,,true,item
 Voucher member,-5000,2026-06-16,,true,voucher`}</pre>
-          <p className="mt-1 text-xs text-muted">
-            Required columns: `note`, `amount`, `date`. Optional: `category_id`, `included`, `kind`.
-            Date should be ISO-like, for example `2026-06-16`.
-          </p>
-        </div>
+            <p className="mt-1.5 text-xs font-medium text-muted">
+              Kolom wajib: <code>note</code>, <code>amount</code>, <code>date</code>. Opsional: <code>category_id</code>, <code>included</code>, <code>kind</code>.
+              Tanggal berformat seperti <code>2026-06-16</code>.
+            </p>
+          </div>
 
-        <button
-          type="submit"
-          disabled={uploading}
-          className="rounded-2xl bg-gradient-to-br from-accent to-accent-2 px-4 py-3 text-sm font-semibold text-white shadow-[0_8px_18px_-10px_var(--accent)] disabled:opacity-50"
-        >
-          {uploading ? 'Parsing CSV...' : 'Preview CSV'}
-        </button>
-      </form>
+          {error && !draft && (
+            <div role="alert" className="rounded-xl bg-expense-soft px-3.5 py-2.5 text-sm font-medium text-expense">{error}</div>
+          )}
 
-      {error && <p className="mt-4 text-sm text-expense">{error}</p>}
+          <div className="flex flex-col gap-3 pt-1 sm:flex-row-reverse">
+            <Button type="submit" block disabled={uploading}>
+              {uploading ? 'Memproses CSV…' : 'Pratinjau CSV'}
+            </Button>
+            <Button variant="secondary" block onClick={() => navigate('/transactions')}>
+              Batal
+            </Button>
+          </div>
+        </form>
+      </div>
 
       {draft && (
-        <section className="mt-5 space-y-4">
-          <div className="grid gap-3 md:grid-cols-3">
-            <div className="rounded-[20px] border border-line bg-surface p-4">
-              <p className="text-xs font-semibold uppercase tracking-[0.16em] text-muted">Detected total</p>
-              <p className="mt-2 text-lg font-semibold text-ink">
-                {draft.receipt_total === null ? 'Not found' : formatter.format(draft.receipt_total)}
+        <section className="mx-auto mt-6 w-full max-w-3xl space-y-4">
+          <div className="grid grid-cols-1 divide-y divide-line overflow-hidden rounded-[var(--radius-card)] border border-line bg-surface shadow-[var(--shadow-card)] sm:grid-cols-3 sm:divide-x sm:divide-y-0">
+            <div className="p-4">
+              <p className="text-xs font-medium text-muted">Total di struk</p>
+              <p className="mt-1 text-base font-extrabold tabular-nums text-ink">
+                {draft.receipt_total === null ? 'Tidak terbaca' : formatter.format(draft.receipt_total)}
               </p>
             </div>
-            <div className="rounded-[20px] border border-line bg-surface p-4">
-              <p className="text-xs font-semibold uppercase tracking-[0.16em] text-muted">Included rows</p>
-              <p className="mt-2 text-lg font-semibold text-ink">{formatter.format(includedTotal)}</p>
+            <div className="p-4">
+              <p className="text-xs font-medium text-muted">Total baris disertakan</p>
+              <p className="mt-1 text-base font-extrabold tabular-nums text-ink">{formatter.format(includedTotal)}</p>
             </div>
-            <div className={`rounded-[20px] border p-4 ${hasMismatch ? 'border-expense bg-expense-soft/40' : 'border-line bg-surface'}`}>
-              <p className="text-xs font-semibold uppercase tracking-[0.16em] text-muted">Status</p>
-              <p className={`mt-2 text-lg font-semibold ${hasMismatch ? 'text-expense' : 'text-income'}`}>
-                {hasMismatch ? 'Mismatch' : 'Ready to review'}
+            <div className="p-4">
+              <p className="text-xs font-medium text-muted">Status</p>
+              <p className={`mt-1 text-base font-extrabold ${hasMismatch ? 'text-expense' : 'text-income'}`}>
+                {hasMismatch ? 'Tidak cocok' : 'Siap'}
               </p>
             </div>
           </div>
 
           {draft.warnings.length > 0 && (
-            <div className="rounded-[20px] border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800">
-              <p className="font-semibold">Warnings</p>
-              <ul className="mt-2 list-disc pl-5">
+            <div className="rounded-xl bg-warn-soft px-4 py-3 text-sm text-warn">
+              <p className="font-bold">Peringatan</p>
+              <ul className="mt-2 list-disc pl-5 font-medium">
                 {draft.warnings.map((warning, index) => (
                   <li key={`${warning.code}-${index}`}>{warning.message}</li>
                 ))}
@@ -301,129 +284,113 @@ Voucher member,-5000,2026-06-16,,true,voucher`}</pre>
             </div>
           )}
 
-          <div className="flex items-center justify-between gap-3">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div>
-              <h2 className="text-base font-semibold text-ink">Review Table</h2>
-              <p className="text-sm text-muted">Edit rows, add missing ones, or exclude anything that should not be committed.</p>
+              <h2 className="text-base font-extrabold text-ink">Periksa baris</h2>
+              <p className="text-sm text-muted">Ubah baris, tambah yang kurang, atau keluarkan yang tidak ingin diimpor.</p>
             </div>
-            <button
-              type="button"
-              onClick={addManualRow}
-              className="rounded-2xl border border-line px-3 py-2 text-sm font-medium text-ink"
-            >
-              Add Manual Row
-            </button>
+            <Button variant="secondary" onClick={addManualRow}>
+              Tambah baris
+            </Button>
           </div>
 
-          <div className="overflow-x-auto rounded-[24px] border border-line bg-surface shadow-[0_8px_26px_-18px_rgba(43,39,51,.35)]">
-            <table className="min-w-[980px] w-full border-collapse">
-              <thead className="bg-surface-2 text-left text-xs font-semibold uppercase tracking-[0.16em] text-muted">
-                <tr>
-                  <th className="px-3 py-3">Include</th>
-                  <th className="px-3 py-3">Type</th>
-                  <th className="px-3 py-3">Note</th>
-                  <th className="px-3 py-3">Amount</th>
-                  <th className="px-3 py-3">Category</th>
-                  <th className="px-3 py-3">Date</th>
-                  <th className="px-3 py-3">Warnings</th>
-                  <th className="px-3 py-3"></th>
-                </tr>
-              </thead>
-              <tbody>
-                {draft.draft_items.map((row) => (
-                  <tr key={row.id} className="border-t border-line align-top">
-                    <td className="px-3 py-3">
+          <ul className="space-y-3">
+            {draft.draft_items.map((row) => {
+              const noteBad = row.included && !row.note.trim();
+              const amountBad = row.included && row.amount === 0;
+              const categoryBad = row.included && !row.category_id;
+              return (
+                <li
+                  key={row.id}
+                  className={`space-y-3 rounded-[var(--radius-card)] border bg-surface p-4 shadow-[var(--shadow-card)] ${row.included ? 'border-line' : 'border-line opacity-60'}`}
+                >
+                  <div className="flex items-center justify-between gap-3">
+                    <label className="flex min-h-11 cursor-pointer items-center gap-2.5 text-sm font-bold text-ink">
                       <input
                         type="checkbox"
                         checked={row.included}
                         onChange={(event) => updateRow(row.id, { included: event.target.checked })}
-                        className="mt-2 h-4 w-4"
+                        className="h-5 w-5 accent-[var(--brand)]"
                       />
-                    </td>
-                    <td className="px-3 py-3 text-sm font-medium text-ink capitalize">{row.kind}</td>
-                    <td className="px-3 py-3">
-                      <input
-                        value={row.note}
-                        onChange={(event) => updateRow(row.id, { note: event.target.value })}
-                        className={`w-full rounded-xl border px-3 py-2 text-sm text-ink ${row.included && !row.note.trim() ? 'border-expense bg-expense-soft/20' : 'border-line bg-surface-2'}`}
-                      />
-                      {row.raw_line && <p className="mt-1 text-xs text-muted">OCR: {row.raw_line}</p>}
-                    </td>
-                    <td className="px-3 py-3">
+                      Sertakan
+                      <span className="rounded-full bg-surface-2 px-2.5 py-1 text-xs font-bold text-muted">{KIND_LABEL[row.kind] ?? row.kind}</span>
+                    </label>
+                    <Button variant="danger" onClick={() => removeRow(row.id)}>
+                      Hapus
+                    </Button>
+                  </div>
+
+                  <Field label="Catatan">
+                    <input
+                      value={row.note}
+                      onChange={(event) => updateRow(row.id, { note: event.target.value })}
+                      aria-invalid={noteBad}
+                      className={`${inputClass} ${noteBad ? 'border-expense' : ''}`}
+                    />
+                    {row.raw_line && <p className="mt-1 text-xs font-medium text-muted">OCR: {row.raw_line}</p>}
+                  </Field>
+
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    <Field label="Nominal">
                       <input
                         type="number"
                         step="1"
                         value={row.amount}
                         onChange={(event) => updateRow(row.id, { amount: Number(event.target.value) })}
-                        className={`w-32 rounded-xl border px-3 py-2 text-sm text-ink ${row.included && row.amount === 0 ? 'border-expense bg-expense-soft/20' : 'border-line bg-surface-2'}`}
+                        aria-invalid={amountBad}
+                        className={`${inputClass} tabular-nums ${amountBad ? 'border-expense' : ''}`}
                       />
-                    </td>
-                    <td className="px-3 py-3">
-                      <select
-                        value={row.category_id ?? ''}
-                        onChange={(event) => updateRow(row.id, { category_id: event.target.value || null })}
-                        className={`w-48 rounded-xl border px-3 py-2 text-sm text-ink ${row.included && !row.category_id ? 'border-expense bg-expense-soft/20' : 'border-line bg-surface-2'}`}
-                      >
-                        <option value="">Select category</option>
-                        {expenseCategories.map((category) => (
-                          <option key={category.id} value={category.id}>
-                            {category.name}
-                          </option>
-                        ))}
-                      </select>
-                    </td>
-                    <td className="px-3 py-3">
+                    </Field>
+                    <Field label="Tanggal">
                       <input
                         type="date"
                         value={toDateInput(row.date)}
                         onChange={(event) => updateRow(row.id, { date: fromDateInput(event.target.value) })}
-                        className="rounded-xl border border-line bg-surface-2 px-3 py-2 text-sm text-ink"
+                        className={inputClass}
                       />
-                    </td>
-                    <td className="px-3 py-3">
-                      {row.warnings.length > 0 ? (
-                        <div className="space-y-1">
-                          {row.warnings.map((warning, index) => (
-                            <p key={`${warning.code}-${index}`} className="rounded-full bg-amber-100 px-2 py-1 text-xs text-amber-800">
-                              {warning.message}
-                            </p>
-                          ))}
-                        </div>
-                      ) : (
-                        <span className="rounded-full bg-income-soft px-2 py-1 text-xs text-income">OK</span>
-                      )}
-                    </td>
-                    <td className="px-3 py-3 text-right">
-                      <button
-                        type="button"
-                        onClick={() => removeRow(row.id)}
-                        className="rounded-xl border border-line px-3 py-2 text-xs font-semibold text-muted"
-                      >
-                        Delete
-                      </button>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+                    </Field>
+                  </div>
 
-          <div className="flex flex-wrap items-center justify-between gap-3">
+                  <Field label="Kategori">
+                    <div className={categoryBad ? 'rounded-xl ring-1 ring-expense' : ''}>
+                      <StyledSelect
+                        value={row.category_id ?? ''}
+                        options={categoryOptions}
+                        placeholder="Pilih kategori"
+                        onChange={(value) => updateRow(row.id, { category_id: value || null })}
+                      />
+                    </div>
+                  </Field>
+
+                  {row.warnings.length > 0 && (
+                    <div className="flex flex-wrap gap-2">
+                      {row.warnings.map((warning, index) => (
+                        <p key={`${warning.code}-${index}`} className="rounded-full bg-warn-soft px-2.5 py-1 text-xs font-bold text-warn">
+                          {warning.message}
+                        </p>
+                      ))}
+                    </div>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+
+          {error && (
+            <div role="alert" className="rounded-xl bg-expense-soft px-3.5 py-2.5 text-sm font-medium text-expense">{error}</div>
+          )}
+
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <p className={`text-sm ${hasInvalidIncludedRow || hasMismatch ? 'text-expense' : 'text-muted'}`}>
               {hasInvalidIncludedRow
-                ? 'Submit is blocked until every included row has note, amount, category, and date.'
+                ? 'Impor diblokir sampai setiap baris yang disertakan punya catatan, nominal, kategori, dan tanggal.'
                 : hasMismatch
-                  ? 'Included total does not match the detected receipt total.'
-                  : 'All included rows are valid.'}
+                  ? 'Total baris yang disertakan tidak cocok dengan total di struk.'
+                  : 'Semua baris yang disertakan sudah valid.'}
             </p>
-            <button
-              type="button"
-              disabled={saving || includedCount === 0 || hasInvalidIncludedRow}
-              onClick={handleCommit}
-              className="rounded-2xl bg-gradient-to-br from-accent to-accent-2 px-4 py-3 text-sm font-semibold text-white shadow-[0_8px_18px_-10px_var(--accent)] disabled:opacity-50"
-            >
-              {saving ? 'Importing...' : 'Import Receipt'}
-            </button>
+            <Button disabled={saving || includedCount === 0 || hasInvalidIncludedRow} onClick={handleCommit}>
+              {saving ? 'Mengimpor…' : 'Impor struk'}
+            </Button>
           </div>
         </section>
       )}

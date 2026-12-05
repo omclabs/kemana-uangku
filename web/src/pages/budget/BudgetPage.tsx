@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import PageContainer from '../../components/PageContainer';
 import PageHeader from '../../components/PageHeader';
 import CategoryBudgetYear from './CategoryBudgetYear';
-import { PlusIcon } from '../../components/icons';
+import { ChevronLeftIcon, ChevronRightIcon } from '../../components/compactIcons';
 import { ApiError, apiFetch } from '../../lib/api';
 import { categoryVisual, initial } from '../../lib/categories';
 import type { BudgetItem, BudgetMonth } from '../../lib/types';
@@ -25,6 +25,18 @@ const idr = new Intl.NumberFormat('id-ID', {
 function monthInputValue(date = new Date()): string {
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`;
 }
+
+function shiftMonth(value: string, delta: number): string {
+  const [y, m] = value.split('-').map(Number);
+  return monthInputValue(new Date(y, m - 1 + delta, 1));
+}
+
+function monthTitle(value: string): string {
+  const [y, m] = value.split('-').map(Number);
+  return new Date(y, m - 1, 1).toLocaleDateString('id-ID', { month: 'long', year: 'numeric' });
+}
+
+const plainNumber = new Intl.NumberFormat('id-ID');
 
 function buildTotalAmounts(items: BudgetItem[]): Map<string, number> {
   const ownById = new Map(items.map((item) => [item.category_id, item.own_amount]));
@@ -67,7 +79,7 @@ export default function BudgetPage() {
       })
       .catch((err) => {
         if (!cancelled) {
-          setError(err instanceof ApiError ? err.message : 'Failed to load budgets');
+          setError(err instanceof ApiError ? err.message : 'Gagal memuat anggaran');
         }
       })
       .finally(() => {
@@ -118,7 +130,7 @@ export default function BudgetPage() {
       });
       setItems(response.items);
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : 'Failed to save budgets');
+      setError(err instanceof ApiError ? err.message : 'Gagal menyimpan anggaran');
     } finally {
       setSaving(false);
     }
@@ -130,215 +142,124 @@ export default function BudgetPage() {
     setSelectedMonth(nextMonth);
   }
 
+  const stepBtn =
+    'flex h-9 w-9 cursor-pointer items-center justify-center rounded-lg text-muted transition-colors hover:bg-surface-2 hover:text-ink';
+  const amountBtn =
+    'flex min-h-11 w-full cursor-pointer items-center justify-end gap-2 rounded-xl border border-line px-3 text-sm font-bold tabular-nums text-ink transition-colors hover:border-accent';
+
   return (
-    <PageContainer>
+    <PageContainer wide>
       <PageHeader
-        title="Budgets"
+        title="Anggaran"
         backTo="/config"
-        info="Set month-specific budget targets for expense categories."
+        info="Tentukan batas pengeluaran tiap kategori untuk bulan ini. Ketuk angka untuk mengatur anggaran per bulan."
         actions={(
           <button
             type="button"
             onClick={handleSave}
             disabled={saving || loading}
-            aria-label={saving ? 'Saving budgets' : 'Save budgets'}
-            style={{
-              border: 'none',
-              borderRadius: 13,
-              width: 40,
-              height: 40,
-              background: 'linear-gradient(135deg, var(--accent), var(--accent-2))',
-              color: '#fff',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              cursor: saving || loading ? 'wait' : 'pointer',
-              boxShadow: '0 8px 16px -6px var(--accent)',
-              opacity: saving || loading ? 0.7 : 1,
-            }}
+            className="min-h-11 cursor-pointer rounded-xl bg-brand px-5 text-sm font-bold text-white transition-opacity hover:opacity-90 disabled:cursor-wait disabled:opacity-60"
           >
-            <PlusIcon className="h-5 w-5" />
+            {saving ? 'Menyimpan…' : 'Simpan'}
           </button>
         )}
       />
 
-      <div
-        style={{
-          display: 'flex',
-          alignItems: 'center',
-          flexWrap: 'wrap',
-          gap: 10,
-          marginBottom: 16,
-          padding: '13px 14px',
-          borderRadius: 16,
-          border: '1px solid var(--line)',
-          background: 'var(--surface)',
-          boxShadow: '0 2px 12px rgba(0,0,0,.04)',
-        }}
-      >
-        <div style={{ flex: 1 }}>
-          <label
-            htmlFor="budget-month"
-            style={{ display: 'block', marginBottom: 5, fontSize: 10.5, fontWeight: 700, color: 'var(--muted)', letterSpacing: '.05em', textTransform: 'uppercase' }}
-          >
-            Month
-          </label>
-          <input
-            id="budget-month"
-            type="month"
-            value={selectedMonth}
-            onChange={(event) => handleMonthChange(event.target.value)}
-            style={{
-              width: '100%',
-              boxSizing: 'border-box',
-              borderRadius: 12,
-              border: '1px solid var(--line)',
-              background: 'var(--surface-2)',
-              padding: '10px 12px',
-              color: 'var(--ink)',
-              fontFamily: 'inherit',
-              fontSize: 13,
-            }}
-          />
+      <section aria-label="Bulan dan total" className="mb-5 flex flex-wrap items-stretch gap-3">
+        <div className="flex items-center rounded-xl border border-line bg-surface p-0.5">
+          <button type="button" aria-label="Bulan sebelumnya" onClick={() => handleMonthChange(shiftMonth(selectedMonth, -1))} className={stepBtn}>
+            <ChevronLeftIcon />
+          </button>
+          <span className="min-w-36 text-center text-sm font-bold capitalize text-ink">{monthTitle(selectedMonth)}</span>
+          <button type="button" aria-label="Bulan berikutnya" onClick={() => handleMonthChange(shiftMonth(selectedMonth, 1))} className={stepBtn}>
+            <ChevronRightIcon />
+          </button>
         </div>
 
-        <div style={{ minWidth: 108, marginLeft: 'auto', textAlign: 'right' }}>
-          <div style={{ fontSize: 10.5, fontWeight: 600, color: 'var(--muted)' }}>Overall budget</div>
-          <div style={{ marginTop: 5, fontSize: 15, fontWeight: 800, color: 'var(--ink)' }}>
-            {idr.format(totalBudget)}
+        <div className="flex flex-1 items-center justify-between gap-4 rounded-2xl border border-line bg-surface px-5 py-3 shadow-[var(--shadow-card)] sm:flex-none sm:justify-start sm:gap-8">
+          <div>
+            <p className="text-xs font-medium text-muted">Total anggaran</p>
+            <p className="text-xl font-extrabold tabular-nums text-ink">{idr.format(totalBudget)}</p>
+          </div>
+          <div>
+            <p className="text-xs font-medium text-muted">Kategori utama</p>
+            <p className="text-xl font-extrabold tabular-nums text-ink">{topLevelItems.length}</p>
           </div>
         </div>
-      </div>
+      </section>
 
-      {loading && <p style={{ textAlign: 'center', color: 'var(--muted)', padding: '32px 0' }}>Loading…</p>}
-      {error && <p style={{ textAlign: 'center', color: 'var(--expense)', padding: '20px 0' }}>{error}</p>}
+      {loading && <p className="py-10 text-center text-muted">Memuat…</p>}
+      {error && <p role="alert" className="py-5 text-center text-expense">{error}</p>}
 
-      {!loading && !error && (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+      {!loading && !error && topLevelItems.length === 0 && (
+        <div className="mx-auto max-w-md rounded-[var(--radius-card)] border border-line bg-surface p-8 text-center shadow-[var(--shadow-card)]">
+          <h2 className="text-lg font-extrabold text-ink">Belum ada kategori pengeluaran</h2>
+          <p className="mt-2 text-sm text-muted">Tambahkan kategori pengeluaran dulu, lalu atur anggarannya di sini.</p>
+        </div>
+      )}
+
+      {!loading && !error && topLevelItems.length > 0 && (
+        <div className="grid items-start gap-4 md:grid-cols-2">
           {topLevelItems.map((item) => {
             const children = childrenByParent.get(item.category_id) ?? [];
             const visual = categoryVisual(item.name);
             const totalAmount = totalsById.get(item.category_id) ?? item.own_amount;
 
             return (
-              <div
+              <section
                 key={item.category_id}
-                style={{
-                  borderRadius: 16,
-                  border: '1px solid var(--line)',
-                  background: 'var(--surface)',
-                  boxShadow: '0 2px 12px rgba(0,0,0,.04)',
-                  overflow: 'hidden',
-                }}
+                aria-label={item.name}
+                className="overflow-hidden rounded-[var(--radius-card)] border border-line bg-surface shadow-[var(--shadow-card)]"
               >
-                <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 9, padding: '10px 12px' }}>
+                <div className="flex items-center gap-3 p-4">
                   <span
-                    style={{
-                      width: 34,
-                      height: 34,
-                      borderRadius: 10,
-                      flexShrink: 0,
-                      background: visual.soft,
-                      color: visual.color,
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      fontSize: 12.5,
-                      fontWeight: 800,
-                    }}
+                    className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-sm font-extrabold"
+                    style={{ background: visual.soft, color: visual.color }}
                   >
                     {initial(item.name)}
                   </span>
-
-                  <div style={{ flex: 1, minWidth: 0 }}>
-                    <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--ink)' }}>{item.name}</div>
-                    <div style={{ marginTop: 2, fontSize: 10.5, color: 'var(--muted)' }}>
-                      Total {idr.format(totalAmount)}
-                    </div>
+                  <div className="min-w-0 flex-1">
+                    <h2 className="truncate text-sm font-bold text-ink">{item.name}</h2>
+                    <p className="text-xs font-medium text-muted">Total {idr.format(totalAmount)}</p>
                   </div>
-
-                  <div style={{ width: '100%', maxWidth: 116, marginLeft: 'auto' }}>
-                    <label style={{ display: 'block', marginBottom: 4, fontSize: 9.5, fontWeight: 700, color: 'var(--muted)', textTransform: 'uppercase', letterSpacing: '.05em' }}>
-                      Own budget
-                    </label>
+                  <div className="w-36 shrink-0">
+                    <p className="mb-1 text-right text-xs font-medium text-muted">Anggaran sendiri</p>
                     <button
                       type="button"
+                      aria-label={`Atur anggaran ${item.name}`}
                       onClick={() => setActiveBudgetCategoryId(item.category_id)}
-                      style={{
-                        width: '100%',
-                        boxSizing: 'border-box',
-                        borderRadius: 12,
-                        border: '1px solid var(--line)',
-                        background: 'var(--surface-2)',
-                        padding: '8px 10px',
-                        color: 'var(--ink)',
-                        fontFamily: 'inherit',
-                        fontSize: 13,
-                        fontWeight: 600,
-                        textAlign: 'right',
-                        cursor: 'pointer',
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'flex-end',
-                        gap: 6,
-                      }}
+                      className={`${amountBtn} bg-surface-2`}
                     >
-                      <span style={{ color: 'var(--muted)', flexShrink: 0 }}><CalcIcon /></span>
-                      {new Intl.NumberFormat('id-ID').format(item.own_amount)}
+                      <span className="text-muted"><CalcIcon /></span>
+                      {plainNumber.format(item.own_amount)}
                     </button>
                   </div>
                 </div>
 
-                {children.map((child) => (
-                  <div
-                    key={child.category_id}
-                    style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      flexWrap: 'wrap',
-                      gap: 9,
-                      padding: '8px 12px 8px 20px',
-                      borderTop: '1px solid var(--line)',
-                      background: 'var(--surface-2)',
-                    }}
-                  >
-                    <div style={{ flex: 1, minWidth: 0 }}>
-                      <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--ink)' }}>{child.name}</div>
-                      <div style={{ marginTop: 2, fontSize: 10.5, color: 'var(--muted)' }}>
-                        Template {idr.format(child.template_amount)}
-                      </div>
-                    </div>
-
-                    <div style={{ width: '100%', maxWidth: 116, marginLeft: 'auto' }}>
-                      <button
-                        type="button"
-                        onClick={() => setActiveBudgetCategoryId(child.category_id)}
-                        style={{
-                          width: '100%',
-                          boxSizing: 'border-box',
-                          borderRadius: 12,
-                          border: '1px solid var(--line)',
-                          background: '#fff',
-                          padding: '8px 10px',
-                          color: 'var(--ink)',
-                          fontFamily: 'inherit',
-                          fontSize: 13,
-                          fontWeight: 600,
-                          textAlign: 'right',
-                          cursor: 'pointer',
-                          display: 'flex',
-                          alignItems: 'center',
-                          justifyContent: 'flex-end',
-                          gap: 6,
-                        }}
-                      >
-                        <span style={{ color: 'var(--muted)', flexShrink: 0 }}><CalcIcon /></span>
-                        {new Intl.NumberFormat('id-ID').format(child.own_amount)}
-                      </button>
-                    </div>
-                  </div>
-                ))}
-              </div>
+                {children.length > 0 && (
+                  <ul className="border-t border-line bg-surface-2">
+                    {children.map((child) => (
+                      <li key={child.category_id} className="flex items-center gap-3 border-b border-line py-2.5 pl-6 pr-4 last:border-b-0">
+                        <div className="min-w-0 flex-1">
+                          <p className="truncate text-sm font-bold text-ink">{child.name}</p>
+                          <p className="text-xs font-medium text-muted">Template {idr.format(child.template_amount)}</p>
+                        </div>
+                        <div className="w-36 shrink-0">
+                          <button
+                            type="button"
+                            aria-label={`Atur anggaran ${child.name}`}
+                            onClick={() => setActiveBudgetCategoryId(child.category_id)}
+                            className={`${amountBtn} bg-surface`}
+                          >
+                            <span className="text-muted"><CalcIcon /></span>
+                            {plainNumber.format(child.own_amount)}
+                          </button>
+                        </div>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </section>
             );
           })}
         </div>

@@ -1,11 +1,17 @@
-import type { CSSProperties, ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { useEffect, useState, type FormEvent } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import StyledSelect from '../../components/StyledSelect';
 import ToggleSwitch from '../../components/ToggleSwitch';
-import { ApiError, apiFetch } from '../../lib/api';
-import { ACCOUNT_TYPES, type Account, type AccountInput, type AccountType } from '../../lib/types';
 import PageContainer from '../../components/PageContainer';
+import PageHeader from '../../components/PageHeader';
+import Button from '../../components/Button';
+import Field from '../../components/Field';
+import { inputClass } from '../../components/fieldClass';
+import { ApiError, apiFetch } from '../../lib/api';
+import AccountTypeIcon from '../../components/AccountTypeIcon';
+import { ACCOUNT_TYPE_LABEL } from '../../lib/accountGroups';
+import { ACCOUNT_TYPES, type Account, type AccountInput, type AccountType } from '../../lib/types';
 
 function formatNumberInput(raw: string): string {
   if (raw === '' || raw === '-') return raw;
@@ -28,40 +34,34 @@ function unformatNumberInput(display: string): string {
   return negative ? `-${raw}` : raw;
 }
 
-const TYPE_META: Record<AccountType, { label: string; color: string; bg: string; icon: ReactNode }> = {
-  bank:        { label: 'Bank',        color: '#2563EB', bg: 'rgba(59,130,246,.12)',  icon: <path d="M4 10h16M5 10l7-5 7 5M6 10v8M10 10v8M14 10v8M18 10v8M4 18h16"/> },
-  cash:        { label: 'Cash',        color: '#059669', bg: 'rgba(16,185,129,.12)',  icon: <><rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/></> },
-  autodebet:   { label: 'Auto Debet',  color: '#D97706', bg: 'rgba(245,158,11,.12)',  icon: <path d="M3 12a9 9 0 0 1 15-6.7L21 8M3 12l3-2.7A9 9 0 0 0 21 12"/> },
-  credit_card: { label: 'Credit Card', color: '#7C3AED', bg: 'rgba(139,92,246,.12)', icon: <><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20"/></> },
-  prepaid:     { label: 'Prepaid',     color: '#0891B2', bg: 'rgba(14,165,233,.12)',  icon: <><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M12 10v4M10 12h4"/></> },
-  savings:     { label: 'Savings',     color: '#059669', bg: 'rgba(16,185,129,.12)',  icon: <path d="M12 2a7 7 0 0 1 7 7c0 4.4-7 13-7 13S5 13.4 5 9a7 7 0 0 1 7-7z"/> },
-  investment:  { label: 'Investment',  color: '#D97706', bg: 'rgba(245,158,11,.12)',  icon: <><polyline points="22 7 13.5 15.5 8.5 10.5 2 17"/><polyline points="16 7 22 7 22 13"/></> },
-  loan:        { label: 'Loan',        color: '#DC2626', bg: 'rgba(239,68,68,.12)',   icon: <path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/> },
-};
-
-function Field({ label, children, hint }: { label: string; children: ReactNode; hint?: string }) {
+function ToggleRow({ title, hint, children }: { title: string; hint?: string; children: ReactNode }) {
   return (
-    <div>
-      <label style={{
-        display: 'block', fontSize: 11.5, fontWeight: 700,
-        color: 'var(--muted)', letterSpacing: '.05em',
-        textTransform: 'uppercase', marginBottom: 7,
-      }}>
-        {label}
-      </label>
+    <div className="flex items-center justify-between gap-4 border-b border-line px-4 py-3.5 last:border-b-0">
+      <div className="min-w-0">
+        <p className="text-sm font-bold text-ink">{title}</p>
+        {hint && <p className="mt-0.5 text-xs font-medium text-muted">{hint}</p>}
+      </div>
       {children}
-      {hint && <p style={{ margin: '5px 0 0', fontSize: 12, color: 'var(--muted)' }}>{hint}</p>}
     </div>
   );
 }
 
-const inputStyle: CSSProperties = {
-  width: '100%', boxSizing: 'border-box',
-  background: 'var(--surface)', border: '1px solid var(--line)',
-  borderRadius: 14, padding: '12px 14px',
-  fontSize: 15, color: 'var(--ink)', fontFamily: 'inherit',
-  outline: 'none', transition: 'border-color .15s',
-};
+function RpInput({ id, value, onChange, required = true }: { id: string; value: string; onChange: (raw: string) => void; required?: boolean }) {
+  return (
+    <div className="relative">
+      <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-[15px] font-semibold text-muted">Rp</span>
+      <input
+        id={id}
+        type="text"
+        inputMode="decimal"
+        className={`${inputClass} pl-10 tabular-nums`}
+        value={formatNumberInput(value)}
+        onChange={(e) => onChange(unformatNumberInput(e.target.value))}
+        required={required}
+      />
+    </div>
+  );
+}
 
 export default function AccountForm() {
   const { id }   = useParams<{ id: string }>();
@@ -105,7 +105,7 @@ export default function AccountForm() {
           setBillingDate(acct.billing_date !== null ? String(acct.billing_date) : '');
         }
       } catch (err) {
-        if (!cancelled) setError(err instanceof ApiError ? err.message : 'Failed to load');
+        if (!cancelled) setError(err instanceof ApiError ? err.message : 'Gagal memuat akun');
       } finally {
         if (!cancelled) setLoading(false);
       }
@@ -137,153 +137,79 @@ export default function AccountForm() {
       }
       navigate('/accounts');
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : 'Failed to save');
+      setError(err instanceof ApiError ? err.message : 'Gagal menyimpan akun');
     } finally {
       setSaving(false);
     }
   }
 
-  if (loading) return <p style={{ padding: 32, textAlign: 'center', color: 'var(--muted)' }}>Loading…</p>;
+  if (loading) return <p className="p-10 text-center text-muted">Memuat…</p>;
 
-  const byName = (left: Account, right: Account) => left.name.localeCompare(right.name, undefined, { sensitivity: 'base' });
+  const byName = (left: Account, right: Account) => left.name.localeCompare(right.name, 'id', { sensitivity: 'base' });
   const topLevelAccounts = accounts.filter(
     (a) => a.parent_id === null && a.id !== id && a.is_active === 1,
   ).sort(byName);
-  const parentOptions   = topLevelAccounts.filter((a) => a.type === type).sort(byName);
+  const parentOptions = topLevelAccounts.filter((a) => a.type === type).sort(byName);
   const parentSelectOptions = [
-    { value: '', label: 'None (top-level)', hint: 'Create this as a main account' },
+    { value: '', label: 'Tanpa induk (akun utama)', hint: 'Buat sebagai akun utama' },
     ...parentOptions.map((account) => ({
       value: account.id,
       label: account.name,
-      hint: TYPE_META[account.type].label,
+      hint: ACCOUNT_TYPE_LABEL[account.type],
     })),
   ];
-  const children        = accounts.filter((a) => a.parent_id === id).sort(byName);
-  const hasActiveKids   = children.some((c) => c.is_active === 1);
+  const children = accounts.filter((a) => a.parent_id === id).sort(byName);
+  const hasActiveKids = children.some((c) => c.is_active === 1);
 
   return (
-    <PageContainer>
-      <div style={{
-        display: 'flex',
-        alignItems: 'center',
-        gap: 12,
-        marginBottom: 24,
-        position: 'sticky',
-        top: 0,
-        zIndex: 15,
-        padding: '10px 0 12px',
-        background: 'color-mix(in srgb, var(--bg) 84%, transparent)',
-        backdropFilter: 'blur(10px)',
-        WebkitBackdropFilter: 'blur(10px)',
-        borderBottom: '1px solid color-mix(in srgb, var(--line) 75%, transparent)',
-      }}>
-        <button
-          type="button"
-          onClick={() => navigate('/accounts')}
-          style={{
-            width: 38, height: 38, borderRadius: 12, flexShrink: 0,
-            border: '1px solid var(--line)', background: 'var(--surface)',
-            color: 'var(--muted)', display: 'flex', alignItems: 'center',
-            justifyContent: 'center', cursor: 'pointer',
-          }}
-        >
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
-            <path d="M15 18l-6-6 6-6"/>
-          </svg>
-        </button>
-        <h1 style={{ margin: 0, fontSize: 20, fontWeight: 800, letterSpacing: '-0.02em', color: 'var(--ink)' }}>
-          {isEdit ? 'Edit Account' : 'Add Account'}
-        </h1>
-      </div>
+    <PageContainer wide>
+      <PageHeader title={isEdit ? 'Ubah Akun' : 'Tambah Akun'} backTo="/accounts" />
 
-      <form onSubmit={handleSubmit}>
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
-          <Field label="Account Type">
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 8 }}>
+      <div className="mx-auto w-full max-w-xl">
+        <form
+          onSubmit={handleSubmit}
+          className="space-y-5 rounded-[var(--radius-card)] border border-line bg-surface p-5 shadow-[var(--shadow-card)] sm:p-6"
+        >
+          <Field label="Jenis akun" hint={parentId ? 'Mengikuti jenis akun induk.' : undefined}>
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-4" role="group" aria-label="Jenis akun">
               {ACCOUNT_TYPES.map((t) => {
-                const meta    = TYPE_META[t];
-                const active  = type === t;
+                const active = type === t;
                 const disabled = Boolean(parentId) && t !== type;
                 return (
                   <button
                     key={t}
                     type="button"
+                    aria-pressed={active}
                     disabled={disabled}
                     onClick={() => { if (!parentId) setType(t); }}
-                    style={{
-                      display: 'flex', flexDirection: 'column',
-                      alignItems: 'center', justifyContent: 'center',
-                      gap: 5, padding: '10px 4px',
-                      borderRadius: 14,
-                      border: active ? `2px solid ${meta.color}` : '1.5px solid var(--line)',
-                      background: active ? meta.bg : 'var(--surface)',
-                      color: active ? meta.color : 'var(--muted)',
-                      cursor: disabled ? 'not-allowed' : 'pointer',
-                      opacity: disabled ? 0.4 : 1,
-                      transition: 'all .15s',
-                    }}
+                    className={`flex min-h-16 flex-col items-center justify-center gap-1.5 rounded-xl border px-2 py-2.5 text-xs font-bold transition-colors disabled:cursor-not-allowed disabled:opacity-40 ${
+                      active ? 'border-brand bg-brand text-white' : 'border-line bg-surface text-muted hover:border-accent hover:text-ink'
+                    } ${disabled ? '' : 'cursor-pointer'}`}
                   >
-                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                      {meta.icon}
-                    </svg>
-                    <span style={{ fontSize: 9.5, fontWeight: 700, textAlign: 'center', lineHeight: 1.2 }}>
-                      {meta.label}
-                    </span>
+                    <AccountTypeIcon type={t} size={20} />
+                    <span className="text-center leading-tight">{ACCOUNT_TYPE_LABEL[t]}</span>
                   </button>
                 );
               })}
             </div>
-            {parentId && (
-              <p style={{ margin: '6px 0 0', fontSize: 12, color: 'var(--muted)' }}>
-                Type matches parent account.
-              </p>
-            )}
           </Field>
 
-          <Field label="Account Name">
-            <input
-              id="name"
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              placeholder="e.g. BCA Tabungan"
-              required
-              style={inputStyle}
-              onFocus={(e) => { e.currentTarget.style.borderColor = 'var(--accent)'; }}
-              onBlur={(e)  => { e.currentTarget.style.borderColor = 'var(--line)'; }}
-            />
+          <Field label="Nama akun" htmlFor="name">
+            <input id="name" className={inputClass} value={name} onChange={(e) => setName(e.target.value)} placeholder="contoh: BCA Tabungan" required />
           </Field>
 
           <Field
-            label="Balance"
-            hint={(type === 'credit_card' || type === 'loan') ? 'Use a negative number for amount owed.' : undefined}
+            label="Saldo"
+            htmlFor="balance"
+            hint={(type === 'credit_card' || type === 'loan') ? 'Pakai angka negatif untuk jumlah yang terutang.' : undefined}
           >
-            <div style={{ position: 'relative' }}>
-              <span style={{
-                position: 'absolute', left: 14, top: '50%', transform: 'translateY(-50%)',
-                fontSize: 15, fontWeight: 600, color: 'var(--muted)', pointerEvents: 'none',
-              }}>Rp</span>
-              <input
-                id="balance"
-                type="text"
-                inputMode="decimal"
-                value={formatNumberInput(balance)}
-                onChange={(e) => setBalance(unformatNumberInput(e.target.value))}
-                required
-                style={{ ...inputStyle, paddingLeft: 38 }}
-                onFocus={(e) => { e.currentTarget.style.borderColor = 'var(--accent)'; }}
-                onBlur={(e)  => { e.currentTarget.style.borderColor = 'var(--line)'; }}
-              />
-            </div>
+            <RpInput id="balance" value={balance} onChange={setBalance} />
           </Field>
 
-          <Field label="Parent Account (optional)">
+          <Field label="Akun induk (opsional)">
             {parentOptions.length === 0 ? (
-              <div style={{
-                background: 'var(--surface-2)', border: '1px solid var(--line)',
-                borderRadius: 14, padding: '12px 14px',
-                fontSize: 14, color: 'var(--muted)',
-              }}>
-                No {TYPE_META[type].label.toLowerCase()} accounts available as parent.
+              <div className="rounded-xl border border-line bg-surface-2 px-4 py-3 text-sm text-muted">
+                Belum ada akun {ACCOUNT_TYPE_LABEL[type].toLowerCase()} yang bisa jadi induk.
               </div>
             ) : (
               <StyledSelect
@@ -301,144 +227,60 @@ export default function AccountForm() {
           </Field>
 
           {type === 'credit_card' && (
-            <div style={{
-              background: 'color-mix(in srgb, var(--accent) 6%, transparent)',
-              border: '1px solid color-mix(in srgb, var(--accent) 20%, transparent)',
-              borderRadius: 18, padding: '16px 16px', display: 'flex', flexDirection: 'column', gap: 16,
-            }}>
-              <p style={{ margin: 0, fontSize: 12, fontWeight: 700, color: 'var(--accent)', letterSpacing: '.04em', textTransform: 'uppercase' }}>
-                Credit Card Details
-              </p>
-              <Field label="Credit Limit">
-                <div style={{ position: 'relative' }}>
-                  <span style={{ position: 'absolute', left: 14, top: '50%', transform: 'translateY(-50%)', fontSize: 15, fontWeight: 600, color: 'var(--muted)', pointerEvents: 'none' }}>Rp</span>
-                  <input
-                    id="creditLimit"
-                    type="text"
-                    inputMode="decimal"
-                    value={formatNumberInput(creditLimit)}
-                    onChange={(e) => setCreditLimit(unformatNumberInput(e.target.value))}
-                    required
-                    style={{ ...inputStyle, paddingLeft: 38 }}
-                    onFocus={(e) => { e.currentTarget.style.borderColor = 'var(--accent)'; }}
-                    onBlur={(e)  => { e.currentTarget.style.borderColor = 'var(--line)'; }}
-                  />
-                </div>
+            <div className="space-y-5 rounded-2xl border border-line bg-surface-2 p-4">
+              <h2 className="text-xs font-bold uppercase tracking-wider text-muted">Detail kartu kredit</h2>
+              <Field label="Limit kredit" htmlFor="creditLimit">
+                <RpInput id="creditLimit" value={creditLimit} onChange={setCreditLimit} />
               </Field>
-              <Field label="Billing Date" hint="Day of month (1–28)">
+              <Field label="Tanggal tagihan" htmlFor="billingDate" hint="Tanggal dalam sebulan (1–28).">
                 <input
                   id="billingDate"
                   type="number"
-                  min="1" max="28"
+                  min="1"
+                  max="28"
+                  inputMode="numeric"
+                  className={`${inputClass} tabular-nums`}
                   value={billingDate}
                   onChange={(e) => setBillingDate(e.target.value)}
                   required
-                  style={inputStyle}
-                  onFocus={(e) => { e.currentTarget.style.borderColor = 'var(--accent)'; }}
-                  onBlur={(e)  => { e.currentTarget.style.borderColor = 'var(--line)'; }}
                 />
               </Field>
             </div>
           )}
 
-          <div style={{
-            background: 'var(--surface)', border: '1px solid var(--line)',
-            borderRadius: 18, overflow: 'hidden',
-          }}>
-            <div style={{
-              display: 'flex', alignItems: 'center', justifyContent: 'space-between',
-              gap: 12, padding: '14px 16px', borderBottom: '1px solid var(--line)',
-            }}>
-              <div>
-                <p style={{ margin: 0, fontSize: 14, fontWeight: 600, color: 'var(--ink)' }}>
-                  Include in net worth
-                </p>
-                <p style={{ margin: '2px 0 0', fontSize: 12, color: 'var(--muted)' }}>
-                  Count this account in total balance
-                </p>
-              </div>
+          <div className="overflow-hidden rounded-2xl border border-line bg-surface-2">
+            <ToggleRow title="Hitung dalam kekayaan bersih" hint="Ikut dihitung dalam total saldo">
               <ToggleSwitch checked={includeInTotal} onChange={setIncludeInTotal} />
-            </div>
-
-            <div style={{
-              display: 'flex', alignItems: 'center', justifyContent: 'space-between',
-              gap: 12, padding: '14px 16px', borderBottom: '1px solid var(--line)',
-            }}>
-              <div>
-                <p style={{ margin: 0, fontSize: 14, fontWeight: 600, color: 'var(--ink)' }}>
-                  Visible
-                </p>
-                <p style={{ margin: '2px 0 0', fontSize: 12, color: 'var(--muted)' }}>
-                  Show this account when picking an account for a transaction
-                </p>
-              </div>
+            </ToggleRow>
+            <ToggleRow title="Terlihat" hint="Tampilkan akun ini saat memilih akun untuk transaksi">
               <ToggleSwitch checked={visible} onChange={setVisible} />
-            </div>
-
+            </ToggleRow>
             {(type === 'credit_card' || type === 'loan') && (
-              <div style={{
-                display: 'flex', alignItems: 'center', justifyContent: 'space-between',
-                gap: 12, padding: '14px 16px', borderBottom: '1px solid var(--line)',
-              }}>
-                <div>
-                  <p style={{ margin: 0, fontSize: 14, fontWeight: 600, color: 'var(--ink)' }}>
-                    Count payments as expense
-                  </p>
-                  <p style={{ margin: '2px 0 0', fontSize: 12, color: 'var(--muted)' }}>
-                    Transfers into this account count as an expense in totals (e.g. loan installments)
-                  </p>
-                </div>
+              <ToggleRow title="Hitung pembayaran sebagai pengeluaran" hint="Transfer ke akun ini dihitung sebagai pengeluaran di total (mis. cicilan pinjaman)">
                 <ToggleSwitch checked={countTransferAsExpense} onChange={setCountTransferAsExpense} />
-              </div>
+              </ToggleRow>
             )}
-
             {isEdit && (
-              <div style={{
-                display: 'flex', alignItems: 'center', justifyContent: 'space-between',
-                gap: 12, padding: '14px 16px',
-              }}>
-                <div>
-                  <p style={{ margin: 0, fontSize: 14, fontWeight: 600, color: 'var(--ink)' }}>
-                    Active
-                  </p>
-                  {hasActiveKids && (
-                    <p style={{ margin: '2px 0 0', fontSize: 12, color: 'var(--muted)' }}>
-                      Cannot deactivate: has active sub-accounts
-                    </p>
-                  )}
-                </div>
+              <ToggleRow title="Aktif" hint={hasActiveKids ? 'Tidak bisa dinonaktifkan: masih punya sub-akun aktif' : undefined}>
                 <ToggleSwitch checked={isActive} onChange={setIsActive} disabled={hasActiveKids} />
-              </div>
+              </ToggleRow>
             )}
           </div>
 
           {error && (
-            <div style={{
-              padding: '10px 14px',
-              background: 'var(--expense-soft)', border: '1px solid color-mix(in srgb, var(--expense) 25%, transparent)',
-              borderRadius: 12, fontSize: 13, color: 'var(--expense)', fontWeight: 500,
-            }}>
-              {error}
-            </div>
+            <div role="alert" className="rounded-xl bg-expense-soft px-3.5 py-2.5 text-sm font-medium text-expense">{error}</div>
           )}
 
-          <button
-            type="submit"
-            disabled={saving}
-            style={{
-              width: '100%', border: 'none', borderRadius: 16, padding: '14px 0',
-              background: 'linear-gradient(135deg, var(--accent), var(--accent-2))',
-              color: '#fff', fontSize: 15, fontWeight: 800,
-              fontFamily: 'inherit', cursor: saving ? 'wait' : 'pointer',
-              opacity: saving ? 0.7 : 1,
-              boxShadow: '0 8px 20px -6px var(--accent)',
-              transition: 'opacity .2s',
-            }}
-          >
-            {saving ? 'Saving…' : isEdit ? 'Save changes' : 'Add account'}
-          </button>
-        </div>
-      </form>
+          <div className="flex flex-col gap-3 pt-1 sm:flex-row-reverse">
+            <Button type="submit" block disabled={saving}>
+              {saving ? 'Menyimpan…' : isEdit ? 'Simpan perubahan' : 'Tambah akun'}
+            </Button>
+            <Button variant="secondary" block onClick={() => navigate('/accounts')}>
+              Batal
+            </Button>
+          </div>
+        </form>
+      </div>
     </PageContainer>
   );
 }

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   backspace,
   displayValue,
@@ -13,6 +13,7 @@ import {
   type Operator,
 } from '../lib/calculator';
 import { XMarkIcon } from './icons';
+import Button from './Button';
 
 interface CalculatorProps {
   initialValue?: number;
@@ -24,6 +25,14 @@ export default function Calculator({ initialValue, onConfirm, onClose }: Calcula
   const [state, setState] = useState<CalculatorState>(() =>
     initialValue ? { tokens: [], current: String(initialValue) } : initialCalculatorState
   );
+
+  useEffect(() => {
+    function onKey(event: KeyboardEvent) {
+      if (event.key === 'Escape') onClose();
+    }
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [onClose]);
 
   function handleDigit(digit: string) {
     setState((s) => pressDigit(s, digit));
@@ -42,24 +51,27 @@ export default function Calculator({ initialValue, onConfirm, onClose }: Calcula
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/40" onClick={onClose}>
+    <div className="fixed inset-0 z-50 flex items-end justify-center bg-ink/40 md:items-center md:p-6" onClick={onClose}>
       <div
-        className="w-full max-w-md rounded-t-[28px] border border-line bg-surface p-4 shadow-[0_-12px_30px_-18px_rgba(43,39,51,.35)]"
+        role="dialog"
+        aria-modal="true"
+        aria-label="Kalkulator"
+        className="w-full max-w-sm rounded-t-[var(--radius-card)] border border-line bg-surface p-4 shadow-[var(--shadow-card)] md:rounded-[var(--radius-card)]"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="mb-3 flex items-center justify-between">
-          <h2 className="text-base font-semibold text-ink">Calculator</h2>
+          <h2 className="text-lg font-extrabold text-ink">Kalkulator</h2>
           <button
             type="button"
-            aria-label="Close"
+            aria-label="Tutup"
             onClick={onClose}
-            className="rounded-xl p-1 text-muted transition-colors hover:bg-surface-2 hover:text-ink"
+            className="flex h-11 w-11 cursor-pointer items-center justify-center rounded-xl border border-line bg-surface text-muted transition-colors hover:text-ink"
           >
             <XMarkIcon className="h-5 w-5" />
           </button>
         </div>
 
-        <div className="mb-3 rounded-2xl border border-line bg-surface-2 px-3 py-4 text-right text-2xl font-semibold text-ink">
+        <div className="mb-3 overflow-x-auto rounded-xl border border-line bg-surface-2 px-4 py-4 text-right text-3xl font-extrabold tabular-nums text-ink" aria-live="polite">
           {displayValue(state)}
         </div>
 
@@ -67,35 +79,31 @@ export default function Calculator({ initialValue, onConfirm, onClose }: Calcula
           <CalcButton label="7" onClick={() => handleDigit('7')} />
           <CalcButton label="8" onClick={() => handleDigit('8')} />
           <CalcButton label="9" onClick={() => handleDigit('9')} />
-          <CalcButton label="/" variant="operator" onClick={() => handleOperator('/')} />
+          <CalcButton label="÷" aria="bagi" variant="operator" onClick={() => handleOperator('/')} />
 
           <CalcButton label="4" onClick={() => handleDigit('4')} />
           <CalcButton label="5" onClick={() => handleDigit('5')} />
           <CalcButton label="6" onClick={() => handleDigit('6')} />
-          <CalcButton label="*" variant="operator" onClick={() => handleOperator('*')} />
+          <CalcButton label="×" aria="kali" variant="operator" onClick={() => handleOperator('*')} />
 
           <CalcButton label="1" onClick={() => handleDigit('1')} />
           <CalcButton label="2" onClick={() => handleDigit('2')} />
           <CalcButton label="3" onClick={() => handleDigit('3')} />
-          <CalcButton label="-" variant="operator" onClick={() => handleOperator('-')} />
+          <CalcButton label="−" aria="kurang" variant="operator" onClick={() => handleOperator('-')} />
 
           <CalcButton label="0" onClick={() => handleDigit('0')} />
-          <CalcButton label="." onClick={() => handleDigit('.')} />
-          <CalcButton label="+/-" variant="operator" onClick={() => setState((s) => toggleSign(s))} />
-          <CalcButton label="+" variant="operator" onClick={() => handleOperator('+')} />
+          <CalcButton label="," aria="koma" onClick={() => handleDigit('.')} />
+          <CalcButton label="±" aria="ubah tanda" variant="operator" onClick={() => setState((s) => toggleSign(s))} />
+          <CalcButton label="+" aria="tambah" variant="operator" onClick={() => handleOperator('+')} />
 
-          <CalcButton label="C" variant="clear" onClick={() => setState(reset())} />
-          <CalcButton label="⌫" variant="clear" onClick={() => setState((s) => backspace(s))} />
-          <CalcButton label="=" variant="equal" className="col-span-2" onClick={handleEqual} />
+          <CalcButton label="C" aria="hapus semua" variant="clear" onClick={() => setState(reset())} />
+          <CalcButton label="⌫" aria="hapus satu" variant="clear" onClick={() => setState((s) => backspace(s))} />
+          <CalcButton label="=" aria="hasil" variant="equal" className="col-span-2" onClick={handleEqual} />
         </div>
 
-        <button
-          type="button"
-          onClick={handleOk}
-          className="mt-3 w-full rounded-2xl bg-gradient-to-br from-accent to-accent-2 px-4 py-3 text-base font-medium text-white shadow-[0_8px_16px_-6px_var(--accent)]"
-        >
-          OK
-        </button>
+        <Button block className="mt-3" onClick={handleOk}>
+          Pakai
+        </Button>
       </div>
     </div>
   );
@@ -103,27 +111,30 @@ export default function Calculator({ initialValue, onConfirm, onClose }: Calcula
 
 function CalcButton({
   label,
+  aria,
   onClick,
   variant = 'default',
   className = '',
 }: {
   label: string;
+  aria?: string;
   onClick: () => void;
   variant?: 'default' | 'operator' | 'clear' | 'equal';
   className?: string;
 }) {
   const variantClass = {
-    default: 'border border-line bg-surface text-ink',
-    operator: 'border border-transparent bg-income-soft text-accent',
+    default: 'border border-line bg-surface text-ink hover:bg-surface-2',
+    operator: 'border border-transparent bg-surface-2 text-accent hover:border-accent',
     clear: 'border border-transparent bg-expense-soft text-expense',
-    equal: 'border border-transparent bg-gradient-to-br from-accent to-accent-2 text-white',
+    equal: 'border border-brand bg-brand text-white',
   }[variant];
 
   return (
     <button
       type="button"
+      aria-label={aria}
       onClick={onClick}
-      className={`rounded-2xl py-3 text-lg font-medium active:opacity-70 ${variantClass} ${className}`}
+      className={`min-h-12 cursor-pointer rounded-xl text-lg font-bold tabular-nums transition-colors active:opacity-70 ${variantClass} ${className}`}
     >
       {label}
     </button>

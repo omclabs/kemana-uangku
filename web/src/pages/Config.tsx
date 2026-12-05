@@ -1,26 +1,31 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { ApiError, apiFetch, getUser, logout } from '../lib/api';
 import type { Config as ConfigType } from '../lib/types';
 import { WEB_BUILD } from '../lib/version';
 import PageContainer from '../components/PageContainer';
 import PageHeader from '../components/PageHeader';
+import Button from '../components/Button';
+import Field from '../components/Field';
+import { inputClass } from '../components/fieldClass';
 import { BellIcon, ChevronRightIcon, LockIcon, LogoutIcon, TagIcon, WalletIcon } from '../components/compactIcons';
 
+const svgProps = { width: 20, height: 20, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 1.8, strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': true } as const;
+
 function BudgetIcon() {
-  return <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><rect x="4" y="2.5" width="16" height="19" rx="2.5"/><path d="M8 7h8M8 11h2M12 11h2M16 11h0M8 15h2M12 15h2M16 15h0"/></svg>;
+  return <svg {...svgProps}><path d="M21.21 15.89A10 10 0 1 1 8 2.83" /><path d="M22 12A10 10 0 0 0 12 2v10z" /></svg>;
 }
 function UserIcon() {
-  return <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 20c0-4 3.6-7 8-7s8 3 8 7"/></svg>;
+  return <svg {...svgProps}><circle cx="12" cy="8" r="4" /><path d="M4 20c0-4 3.6-7 8-7s8 3 8 7" /></svg>;
 }
 function TrashIcon() {
-  return <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M3 6h18"/><path d="M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/></svg>;
+  return <svg {...svgProps}><path d="M3 6h18" /><path d="M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2" /><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6" /><path d="M10 11v6" /><path d="M14 11v6" /></svg>;
 }
 function UploadIcon() {
-  return <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M12 16V4"/><path d="M6 10l6-6 6 6"/><path d="M4 20h16"/></svg>;
+  return <svg {...svgProps}><path d="M12 16V4" /><path d="M6 10l6-6 6 6" /><path d="M4 20h16" /></svg>;
 }
 function DownloadIcon() {
-  return <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M12 4v12"/><path d="M6 10l6 6 6-6"/><path d="M4 20h16"/></svg>;
+  return <svg {...svgProps}><path d="M12 4v12" /><path d="M6 10l6 6 6-6" /><path d="M4 20h16" /></svg>;
 }
 function downloadCsvTemplate() {
   const csv = 'amount,description\n45000,Lunch at warteg\n';
@@ -32,21 +37,50 @@ function downloadCsvTemplate() {
   link.click();
   URL.revokeObjectURL(url);
 }
-const cardStyle: React.CSSProperties = {
-  display: 'flex', alignItems: 'center', gap: 12,
-  borderRadius: 20, border: '1px solid var(--line)',
-  background: 'var(--surface)', padding: '14px 16px',
-  boxShadow: '0 2px 12px rgba(0,0,0,.04)', textDecoration: 'none',
+
+const ROLE_LABEL: Record<string, string> = { admin: 'Admin', user: 'Pengguna', reimbursement: 'Reimbursement' };
+
+type MenuRowProps = {
+  icon: ReactNode;
+  title: string;
+  subtitle: string;
+  to?: string;
+  onClick?: () => void;
+  danger?: boolean;
 };
-const dangerCardStyle: React.CSSProperties = {
-  ...cardStyle,
-  border: '1px solid color-mix(in srgb, var(--expense) 35%, var(--line))',
-  background: 'color-mix(in srgb, var(--expense) 6%, var(--surface))',
-};
-const sectionLabelStyle: React.CSSProperties = {
-  margin: '0 2px 8px', fontSize: 10.5, fontWeight: 700, color: 'var(--muted)',
-  textTransform: 'uppercase', letterSpacing: '.06em',
-};
+
+/** Settings list entry: a link when `to` is set, otherwise a button. */
+function MenuRow({ icon, title, subtitle, to, onClick, danger = false }: MenuRowProps) {
+  const cls = `flex min-h-16 w-full items-center gap-3 rounded-2xl border p-4 text-left shadow-[var(--shadow-card)] transition-colors hover:border-accent ${
+    danger ? 'border-expense/30 bg-expense-soft' : 'border-line bg-surface'
+  }`;
+  const body = (
+    <>
+      <span className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl ${danger ? 'bg-surface text-expense' : 'bg-surface-2 text-accent'}`}>
+        {icon}
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="block text-sm font-bold text-ink">{title}</span>
+        <span className="block truncate text-xs font-medium text-muted">{subtitle}</span>
+      </span>
+      <span className="flex shrink-0 text-muted"><ChevronRightIcon size={16} strokeWidth={2} /></span>
+    </>
+  );
+  return to ? (
+    <Link to={to} className={cls}>{body}</Link>
+  ) : (
+    <button type="button" onClick={onClick} className={`${cls} cursor-pointer`}>{body}</button>
+  );
+}
+
+function Section({ title, danger = false, children }: { title: string; danger?: boolean; children: ReactNode }) {
+  return (
+    <section aria-label={title}>
+      <h2 className={`mb-3 text-xs font-bold uppercase tracking-wider ${danger ? 'text-expense' : 'text-muted'}`}>{title}</h2>
+      <div className="grid gap-3 md:grid-cols-2">{children}</div>
+    </section>
+  );
+}
 
 export default function Config() {
   const navigate = useNavigate();
@@ -80,7 +114,7 @@ export default function Config() {
         setApiDeployedAt(config.api_build?.deployed_at ?? null);
       })
       .catch((err) => {
-        if (!cancelled) setError(err instanceof ApiError ? err.message : 'Failed to load config');
+        if (!cancelled) setError(err instanceof ApiError ? err.message : 'Gagal memuat pengaturan');
       })
       .finally(() => { if (!cancelled) setLoading(false); });
     return () => { cancelled = true; };
@@ -88,11 +122,11 @@ export default function Config() {
 
   async function handleClearData() {
     if (clearValue.trim().toLowerCase() !== 'confirm') {
-      setClearError('Type confirm to continue.');
+      setClearError('Ketik confirm untuk melanjutkan.');
       return;
     }
     if (!clearPassword) {
-      setClearError('Enter your current password to continue.');
+      setClearError('Masukkan kata sandi saat ini untuk melanjutkan.');
       return;
     }
 
@@ -113,288 +147,107 @@ export default function Config() {
 
       if (result.ok) {
         setClearMessage(
-          `Data cleared: ${result.cleared.transactions} transactions, ${result.cleared.budgets} budgets, ${result.cleared.monthly_balances} monthly balances, ${result.cleared.accounts} accounts.`
+          `Data dihapus: ${result.cleared.transactions} transaksi, ${result.cleared.budgets} anggaran, ${result.cleared.monthly_balances} ringkasan bulanan, ${result.cleared.accounts} akun.`
         );
         setClearOpen(false);
         setClearValue('');
         setClearPassword('');
       }
     } catch (err) {
-      setClearError(err instanceof ApiError ? err.message : 'Failed to clear data');
+      setClearError(err instanceof ApiError ? err.message : 'Gagal menghapus data');
     } finally {
       setClearing(false);
     }
   }
 
   return (
-    <PageContainer>
-      <PageHeader title="Config" backTo="/" info="App settings, access, and session controls." />
+    <PageContainer wide>
+      <PageHeader title="Pengaturan" info="Pengaturan aplikasi, akses, dan sesi." />
 
-      {error && (
-        <p style={{ marginBottom: 16, fontSize: 13, color: 'var(--expense)' }}>{error}</p>
-      )}
+      {error && <p role="alert" className="mb-4 text-sm font-medium text-expense">{error}</p>}
       {clearMessage && (
-        <p style={{ marginBottom: 16, fontSize: 13, color: 'var(--accent)' }}>{clearMessage}</p>
+        <p role="status" className="mb-4 rounded-xl bg-income-soft px-4 py-3 text-sm font-semibold text-income">{clearMessage}</p>
       )}
 
       {loading ? (
-        <p style={{ padding: '32px 0', textAlign: 'center', color: 'var(--muted)' }}>Loading…</p>
+        <p className="py-10 text-center text-muted">Memuat…</p>
       ) : (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 24 }}>
-          {!isReimbursement && (
-            <div>
-              <p style={sectionLabelStyle}>Preferences</p>
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-                <Link to="/config/preferences" style={cardStyle}>
-                  <span style={{
-                    width: 44, height: 44, borderRadius: 13, flexShrink: 0,
-                    background: 'var(--income-soft)', color: 'var(--accent)',
-                    display: 'flex', alignItems: 'center', justifyContent: 'center',
-                  }}>
-                    <WalletIcon size={20} />
-                  </span>
-                  <span style={{ flex: 1, minWidth: 0 }}>
-                    <span style={{ display: 'block', fontWeight: 600, color: 'var(--ink)' }}>General Settings</span>
-                    <span style={{
-                      display: 'block', fontSize: 12.5, color: 'var(--muted)',
-                      overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
-                    }}>
-                      {currency} · {timezone}
-                    </span>
-                  </span>
-                  <span style={{ color: 'var(--muted)', flexShrink: 0 }}><ChevronRightIcon size={16} strokeWidth={2} /></span>
-                </Link>
-
-                <Link to="/config/change-password" style={cardStyle}>
-                  <span style={{
-                    width: 44, height: 44, borderRadius: 13, flexShrink: 0,
-                    background: 'color-mix(in srgb, var(--accent) 10%, transparent)', color: 'var(--accent)',
-                    display: 'flex', alignItems: 'center', justifyContent: 'center',
-                  }}>
-                    <LockIcon size={20} />
-                  </span>
-                  <span style={{ flex: 1, minWidth: 0 }}>
-                    <span style={{ display: 'block', fontWeight: 600, color: 'var(--ink)' }}>Change Password</span>
-                    <span style={{ display: 'block', fontSize: 12.5, color: 'var(--muted)' }}>
-                      Update your login credentials
-                    </span>
-                  </span>
-                  <span style={{ color: 'var(--muted)', flexShrink: 0 }}><ChevronRightIcon size={16} strokeWidth={2} /></span>
-                </Link>
-              </div>
-            </div>
-          )}
-
-          {!isReimbursement && (
-            <div>
-              <p style={sectionLabelStyle}>Data &amp; Planning</p>
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-                <Link to="/config/categories" style={cardStyle}>
-                  <span style={{
-                    width: 44, height: 44, borderRadius: 13, flexShrink: 0,
-                    background: 'color-mix(in srgb, var(--accent) 10%, transparent)', color: 'var(--accent)',
-                    display: 'flex', alignItems: 'center', justifyContent: 'center',
-                  }}>
-                    <TagIcon size={20} />
-                  </span>
-                  <span style={{ flex: 1, minWidth: 0 }}>
-                    <span style={{ display: 'block', fontWeight: 600, color: 'var(--ink)' }}>Categories</span>
-                    <span style={{ display: 'block', fontSize: 12.5, color: 'var(--muted)' }}>
-                      Manage income and expense categories
-                    </span>
-                  </span>
-                  <span style={{ color: 'var(--muted)', flexShrink: 0 }}><ChevronRightIcon size={16} strokeWidth={2} /></span>
-                </Link>
-
-                <Link to="/config/budgets" style={cardStyle}>
-                  <span style={{
-                    width: 44, height: 44, borderRadius: 13, flexShrink: 0,
-                    background: 'color-mix(in srgb, var(--accent-2) 10%, transparent)', color: 'var(--accent-2)',
-                    display: 'flex', alignItems: 'center', justifyContent: 'center',
-                  }}>
-                    <BudgetIcon />
-                  </span>
-                  <span style={{ flex: 1, minWidth: 0 }}>
-                    <span style={{ display: 'block', fontWeight: 600, color: 'var(--ink)' }}>Budgets</span>
-                    <span style={{ display: 'block', fontSize: 12.5, color: 'var(--muted)' }}>
-                      Manage month-specific budget targets
-                    </span>
-                  </span>
-                  <span style={{ color: 'var(--muted)', flexShrink: 0 }}><ChevronRightIcon size={16} strokeWidth={2} /></span>
-                </Link>
-
-                <Link to="/config/tracked-items" style={cardStyle}>
-                  <span style={{
-                    width: 44, height: 44, borderRadius: 13, flexShrink: 0,
-                    background: 'color-mix(in srgb, var(--accent) 8%, transparent)', color: 'var(--accent)',
-                    display: 'flex', alignItems: 'center', justifyContent: 'center',
-                  }}>
-                    <BellIcon />
-                  </span>
-                  <span style={{ flex: 1, minWidth: 0 }}>
-                    <span style={{ display: 'block', fontWeight: 600, color: 'var(--ink)' }}>Tracked Items</span>
-                    <span style={{ display: 'block', fontSize: 12.5, color: 'var(--muted)' }}>
-                      Manage stock forecasts and alerts
-                    </span>
-                  </span>
-                  <span style={{ color: 'var(--muted)', flexShrink: 0 }}><ChevronRightIcon size={16} strokeWidth={2} /></span>
-                </Link>
-              </div>
-            </div>
-          )}
-
-          {!isReimbursement && (
-            <div>
-              <p style={sectionLabelStyle}>Import</p>
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-                <Link to="/transactions/import-csv" style={cardStyle}>
-                  <span style={{
-                    width: 44, height: 44, borderRadius: 13, flexShrink: 0,
-                    background: 'color-mix(in srgb, var(--accent) 10%, transparent)', color: 'var(--accent)',
-                    display: 'flex', alignItems: 'center', justifyContent: 'center',
-                  }}>
-                    <UploadIcon />
-                  </span>
-                  <span style={{ flex: 1, minWidth: 0 }}>
-                    <span style={{ display: 'block', fontWeight: 600, color: 'var(--ink)' }}>Import Transactions (CSV)</span>
-                    <span style={{ display: 'block', fontSize: 12.5, color: 'var(--muted)' }}>
-                      Bulk-import expenses from a CSV file
-                    </span>
-                  </span>
-                  <span style={{ color: 'var(--muted)', flexShrink: 0 }}><ChevronRightIcon size={16} strokeWidth={2} /></span>
-                </Link>
-
-                <button
-                  type="button"
-                  onClick={downloadCsvTemplate}
-                  style={{
-                    ...cardStyle,
-                    width: '100%',
-                    textAlign: 'left',
-                    cursor: 'pointer',
-                    fontFamily: 'inherit',
-                  }}
-                >
-                  <span style={{
-                    width: 44, height: 44, borderRadius: 13, flexShrink: 0,
-                    background: 'color-mix(in srgb, var(--accent-2) 10%, transparent)', color: 'var(--accent-2)',
-                    display: 'flex', alignItems: 'center', justifyContent: 'center',
-                  }}>
-                    <DownloadIcon />
-                  </span>
-                  <span style={{ flex: 1, minWidth: 0 }}>
-                    <span style={{ display: 'block', fontWeight: 600, color: 'var(--ink)' }}>Download CSV Template</span>
-                    <span style={{ display: 'block', fontSize: 12.5, color: 'var(--muted)' }}>
-                      Get a blank template for bulk imports
-                    </span>
-                  </span>
-                  <span style={{ color: 'var(--muted)', flexShrink: 0 }}><ChevronRightIcon size={16} strokeWidth={2} /></span>
-                </button>
-              </div>
-            </div>
-          )}
-
-          {user?.role === 'admin' && (
-            <div>
-              <p style={sectionLabelStyle}>Admin</p>
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-                <Link to="/config/users" style={cardStyle}>
-                  <span style={{
-                    width: 44, height: 44, borderRadius: 13, flexShrink: 0,
-                    background: 'color-mix(in srgb, var(--accent-2) 14%, transparent)', color: 'var(--accent-2)',
-                    display: 'flex', alignItems: 'center', justifyContent: 'center',
-                  }}>
-                    <UserIcon />
-                  </span>
-                  <span style={{ flex: 1, minWidth: 0 }}>
-                    <span style={{ display: 'block', fontWeight: 600, color: 'var(--ink)' }}>Users</span>
-                    <span style={{ display: 'block', fontSize: 12.5, color: 'var(--muted)' }}>
-                      Manage user access and roles
-                    </span>
-                  </span>
-                  <span style={{ color: 'var(--muted)', flexShrink: 0 }}><ChevronRightIcon size={16} strokeWidth={2} /></span>
-                </Link>
-              </div>
-            </div>
-          )}
-
-          {user?.role === 'admin' && (
-            <div>
-              <p style={{ ...sectionLabelStyle, color: 'var(--expense)' }}>Danger Zone</p>
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setClearMessage(null);
-                    setClearError(null);
-                    setClearValue('');
-                    setClearPassword('');
-                    setClearOpen(true);
-                  }}
-                  style={{
-                    ...dangerCardStyle,
-                    width: '100%',
-                    textAlign: 'left',
-                    cursor: 'pointer',
-                    fontFamily: 'inherit',
-                  }}
-                >
-                  <span style={{
-                    width: 44, height: 44, borderRadius: 13, flexShrink: 0,
-                    background: 'var(--expense-soft)', color: 'var(--expense)',
-                    display: 'flex', alignItems: 'center', justifyContent: 'center',
-                  }}>
-                    <TrashIcon />
-                  </span>
-                  <span style={{ flex: 1, minWidth: 0 }}>
-                    <span style={{ display: 'block', fontWeight: 600, color: 'var(--ink)' }}>Clear Data</span>
-                    <span style={{ display: 'block', fontSize: 12.5, color: 'var(--muted)' }}>
-                      Delete transactions, budgets, monthly summaries, and accounts
-                    </span>
-                  </span>
-                  <span style={{ color: 'var(--muted)', flexShrink: 0 }}><ChevronRightIcon size={16} strokeWidth={2} /></span>
-                </button>
-              </div>
-            </div>
-          )}
-
-          <div>
-            <p style={sectionLabelStyle}>Session</p>
-            <button
-              type="button"
-              onClick={() => logout(navigate)}
-              style={{ ...cardStyle, width: '100%', textAlign: 'left', cursor: 'pointer', fontFamily: 'inherit' }}
-            >
-              <span style={{
-                width: 44, height: 44, borderRadius: 13, flexShrink: 0,
-                background: 'var(--surface-2)', color: 'var(--muted)',
-                display: 'flex', alignItems: 'center', justifyContent: 'center',
-              }}>
-                <LogoutIcon />
+        <div className="flex flex-col gap-8">
+          {user && (
+            <div className="flex items-center gap-4 rounded-[var(--radius-card)] border border-line bg-surface p-5 shadow-[var(--shadow-card)]">
+              <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-brand text-xl font-extrabold uppercase text-white">
+                {user.username.slice(0, 1)}
               </span>
-              <span style={{ flex: 1, minWidth: 0 }}>
-                <span style={{ display: 'block', fontWeight: 600, color: 'var(--ink)' }}>Log Out</span>
-                <span style={{ display: 'block', fontSize: 12.5, color: 'var(--muted)' }}>
-                  End this session on the device
+              <div className="min-w-0">
+                <p className="truncate text-lg font-extrabold text-ink">{user.username}</p>
+                <span className="mt-1 inline-block rounded-full bg-surface-2 px-2.5 py-0.5 text-xs font-bold text-muted">
+                  {ROLE_LABEL[user.role] ?? user.role}
                 </span>
-              </span>
-              <span style={{ color: 'var(--muted)', flexShrink: 0 }}><ChevronRightIcon size={16} strokeWidth={2} /></span>
-            </button>
-          </div>
-        </div>
-      )}
+              </div>
+            </div>
+          )}
 
-      {!loading && (
-        <div style={{ marginTop: 24, display: 'flex', flexDirection: 'column', gap: 3 }}>
-          <p style={{ margin: 0, fontSize: 11.5, color: 'var(--muted)' }}>Schema version: {version}</p>
-          <p style={{ margin: 0, fontSize: 11.5, color: 'var(--muted)' }}>
-            Web build: {WEB_BUILD.version} ({WEB_BUILD.commitSha})
-            {WEB_BUILD.builtAt ? ` · ${WEB_BUILD.builtAt}` : ''}
-          </p>
-          <p style={{ margin: 0, fontSize: 11.5, color: 'var(--muted)' }}>
-            API build: {apiBuildVersion} ({apiCommitSha})
-            {apiDeployedAt ? ` · ${apiDeployedAt}` : ''}
-          </p>
+          {!isReimbursement && (
+            <Section title="Preferensi">
+              <MenuRow to="/config/preferences" icon={<WalletIcon size={20} />} title="Pengaturan umum" subtitle={`${currency} · ${timezone}`} />
+              <MenuRow to="/config/change-password" icon={<LockIcon size={20} />} title="Ubah kata sandi" subtitle="Perbarui kredensial login kamu" />
+            </Section>
+          )}
+
+          {!isReimbursement && (
+            <Section title="Data & perencanaan">
+              <MenuRow to="/config/categories" icon={<TagIcon size={20} />} title="Kategori" subtitle="Kelola kategori pemasukan dan pengeluaran" />
+              <MenuRow to="/config/budgets" icon={<BudgetIcon />} title="Anggaran" subtitle="Atur target anggaran per bulan" />
+              <MenuRow to="/config/tracked-items" icon={<BellIcon />} title="Barang pantau" subtitle="Kelola perkiraan stok dan peringatan" />
+            </Section>
+          )}
+
+          {!isReimbursement && (
+            <Section title="Impor">
+              <MenuRow to="/transactions/import-csv" icon={<UploadIcon />} title="Impor transaksi (CSV)" subtitle="Impor banyak pengeluaran dari file CSV" />
+              <MenuRow onClick={downloadCsvTemplate} icon={<DownloadIcon />} title="Unduh template CSV" subtitle="Template kosong untuk impor massal" />
+            </Section>
+          )}
+
+          {user?.role === 'admin' && (
+            <Section title="Admin">
+              <MenuRow to="/config/users" icon={<UserIcon />} title="Pengguna" subtitle="Kelola akses dan peran pengguna" />
+            </Section>
+          )}
+
+          {user?.role === 'admin' && (
+            <Section title="Zona berbahaya" danger>
+              <MenuRow
+                danger
+                icon={<TrashIcon />}
+                title="Hapus data"
+                subtitle="Hapus transaksi, anggaran, ringkasan bulanan, dan akun"
+                onClick={() => {
+                  setClearMessage(null);
+                  setClearError(null);
+                  setClearValue('');
+                  setClearPassword('');
+                  setClearOpen(true);
+                }}
+              />
+            </Section>
+          )}
+
+          <Section title="Sesi">
+            <MenuRow onClick={() => logout(navigate)} icon={<LogoutIcon />} title="Keluar" subtitle="Akhiri sesi di perangkat ini" />
+          </Section>
+
+          <div className="space-y-0.5 text-xs font-medium text-muted">
+            <p>Versi skema: {version}</p>
+            <p>
+              Build web: {WEB_BUILD.version} ({WEB_BUILD.commitSha})
+              {WEB_BUILD.builtAt ? ` · ${WEB_BUILD.builtAt}` : ''}
+            </p>
+            <p>
+              Build API: {apiBuildVersion} ({apiCommitSha})
+              {apiDeployedAt ? ` · ${apiDeployedAt}` : ''}
+            </p>
+          </div>
         </div>
       )}
 
@@ -402,86 +255,56 @@ export default function Config() {
         <div
           role="dialog"
           aria-modal="true"
-          style={{
-            position: 'fixed',
-            inset: 0,
-            background: 'rgba(15, 23, 42, 0.32)',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            padding: 16,
-            zIndex: 30,
-          }}
+          aria-label="Hapus data"
+          className="fixed inset-0 z-40 flex items-center justify-center bg-ink/40 p-4"
+          onClick={() => { if (!clearing) setClearOpen(false); }}
         >
-          <div style={{
-            width: '100%',
-            maxWidth: 420,
-            borderRadius: 24,
-            border: '1px solid var(--line)',
-            background: 'var(--surface)',
-            boxShadow: '0 20px 50px rgba(15, 23, 42, 0.18)',
-            padding: 20,
-          }}>
-            <h2 style={{ margin: 0, fontSize: 18, fontWeight: 700, color: 'var(--ink)' }}>Clear Data</h2>
-            <p style={{ margin: '10px 0 0', fontSize: 13, lineHeight: 1.5, color: 'var(--muted)' }}>
-              This removes all transactions, budgets, monthly balances, and every account.
-            </p>
-            <p style={{ margin: '10px 0 0', fontSize: 13, lineHeight: 1.5, color: 'var(--muted)' }}>
-              Type <strong>confirm</strong> to execute.
-            </p>
-            <p style={{ margin: '10px 0 0', fontSize: 13, lineHeight: 1.5, color: 'var(--muted)' }}>
-              Your current password is required for this action.
+          <div
+            className="w-full max-w-md rounded-3xl border border-line bg-surface p-6 shadow-[var(--shadow-card)]"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <h2 className="text-lg font-extrabold text-ink">Hapus data</h2>
+            <p className="mt-2 text-sm text-muted">
+              Ini menghapus semua transaksi, anggaran, ringkasan bulanan, dan setiap akun. Tindakan ini tidak bisa dibatalkan dari aplikasi.
             </p>
 
-            <input
-              value={clearValue}
-              onChange={(event) => {
-                setClearValue(event.target.value);
-                if (clearError) setClearError(null);
-              }}
-              placeholder="confirm"
-              autoFocus
-              style={{
-                width: '100%',
-                marginTop: 14,
-                borderRadius: 14,
-                border: '1px solid var(--line)',
-                padding: '12px 14px',
-                fontSize: 14,
-                outline: 'none',
-                background: 'var(--background)',
-                color: 'var(--ink)',
-              }}
-            />
-
-            <input
-              type="password"
-              value={clearPassword}
-              onChange={(event) => {
-                setClearPassword(event.target.value);
-                if (clearError) setClearError(null);
-              }}
-              placeholder="Current password"
-              style={{
-                width: '100%',
-                marginTop: 10,
-                borderRadius: 14,
-                border: '1px solid var(--line)',
-                padding: '12px 14px',
-                fontSize: 14,
-                outline: 'none',
-                background: 'var(--background)',
-                color: 'var(--ink)',
-              }}
-            />
+            <div className="mt-5 space-y-4">
+              <Field label="Ketik confirm untuk melanjutkan" htmlFor="clear-confirm">
+                <input
+                  id="clear-confirm"
+                  className={inputClass}
+                  value={clearValue}
+                  onChange={(event) => {
+                    setClearValue(event.target.value);
+                    if (clearError) setClearError(null);
+                  }}
+                  placeholder="confirm"
+                  autoFocus
+                />
+              </Field>
+              <Field label="Kata sandi saat ini" htmlFor="clear-password">
+                <input
+                  id="clear-password"
+                  type="password"
+                  className={inputClass}
+                  value={clearPassword}
+                  onChange={(event) => {
+                    setClearPassword(event.target.value);
+                    if (clearError) setClearError(null);
+                  }}
+                  autoComplete="current-password"
+                />
+              </Field>
+            </div>
 
             {clearError && (
-              <p style={{ margin: '10px 0 0', fontSize: 12.5, color: 'var(--expense)' }}>{clearError}</p>
+              <p role="alert" className="mt-3 text-sm font-medium text-expense">{clearError}</p>
             )}
 
-            <div style={{ display: 'flex', gap: 10, marginTop: 18 }}>
-              <button
-                type="button"
+            <div className="mt-6 flex gap-3">
+              <Button
+                variant="secondary"
+                block
                 onClick={() => {
                   if (clearing) return;
                   setClearOpen(false);
@@ -489,37 +312,12 @@ export default function Config() {
                   setClearPassword('');
                   setClearError(null);
                 }}
-                style={{
-                  flex: 1,
-                  borderRadius: 14,
-                  border: '1px solid var(--line)',
-                  background: 'var(--surface)',
-                  color: 'var(--ink)',
-                  padding: '12px 14px',
-                  fontWeight: 600,
-                  cursor: clearing ? 'default' : 'pointer',
-                }}
               >
-                Cancel
-              </button>
-              <button
-                type="button"
-                disabled={clearing}
-                onClick={handleClearData}
-                style={{
-                  flex: 1,
-                  borderRadius: 14,
-                  border: '1px solid var(--expense)',
-                  background: 'var(--expense)',
-                  color: '#fff',
-                  padding: '12px 14px',
-                  fontWeight: 700,
-                  cursor: clearing ? 'progress' : 'pointer',
-                  opacity: clearing ? 0.7 : 1,
-                }}
-              >
-                {clearing ? 'Clearing…' : 'Clear Data'}
-              </button>
+                Batal
+              </Button>
+              <Button variant="danger" block disabled={clearing} onClick={handleClearData}>
+                {clearing ? 'Menghapus…' : 'Hapus data'}
+              </Button>
             </div>
           </div>
         </div>

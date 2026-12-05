@@ -1,38 +1,58 @@
 import type { ReactElement } from 'react';
 import type { Role } from './types';
 
+export type NavGroup = 'utama' | 'atur';
+
 type NavItem = {
   to: string;
   label: string;
+  /** Shorter or different label for the phone bottom bar. */
+  mobileLabel?: string;
   icon: ReactElement;
+  group: NavGroup;
   roles?: Role[];
+  /** Shown in the sidebar only; the phone bottom bar keeps four tabs. */
   desktopOnly?: boolean;
+  /** Match the path exactly, so /config does not light up on /config/budgets. */
+  end?: boolean;
+};
+
+export const NAV_GROUP_LABEL: Record<NavGroup, string> = {
+  utama: 'Utama',
+  atur: 'Atur',
 };
 
 const ALL_NAV_ITEMS: NavItem[] = [
   {
     to: '/dashboard',
-    label: 'Home',
+    label: 'Dashboard',
+    group: 'utama',
     icon: (
       <>
-        <path d="M3 11l9-7 9 7" />
-        <path d="M5 10v9a1 1 0 0 0 1 1h3a1 1 0 0 0 1-1v-4a1 1 0 0 1 1-1h2a1 1 0 0 1 1 1v4a1 1 0 0 0 1 1h3a1 1 0 0 0 1-1v-9" />
+        <rect x="3" y="3" width="7" height="9" rx="1.5" />
+        <rect x="14" y="3" width="7" height="5" rx="1.5" />
+        <rect x="14" y="12" width="7" height="9" rx="1.5" />
+        <rect x="3" y="16" width="7" height="5" rx="1.5" />
       </>
     ),
   },
   {
     to: '/transactions',
-    label: 'Activity',
+    label: 'Transaksi',
+    group: 'utama',
     icon: (
       <>
-        <path d="M7 16V4m0 0L4 7m3-3 3 3" />
-        <path d="M17 8v12m0 0 3-3m-3 3-3-3" />
+        <path d="M8 3 4 7l4 4" />
+        <path d="M4 7h16" />
+        <path d="m16 21 4-4-4-4" />
+        <path d="M20 17H4" />
       </>
     ),
   },
   {
     to: '/accounts',
-    label: 'Accounts',
+    label: 'Akun',
+    group: 'utama',
     icon: (
       <>
         <rect x="3" y="6" width="18" height="12" rx="3" />
@@ -41,36 +61,62 @@ const ALL_NAV_ITEMS: NavItem[] = [
     ),
   },
   {
-    to: '/config/categories',
-    label: 'Categories',
-    icon: (
-      <>
-        <path d="M9.568 3H5.25A2.25 2.25 0 0 0 3 5.25v4.318c0 .597.237 1.17.659 1.591l9.581 9.581c.699.699 1.78.872 2.607.33a18.095 18.095 0 0 0 5.223-5.223c.542-.827.369-1.908-.33-2.607L11.16 3.66A2.25 2.25 0 0 0 9.568 3zm-2.318 3h.008v.008H7.25V6z" />
-      </>
-    ),
+    to: '/config/budgets',
+    label: 'Anggaran',
+    group: 'atur',
     roles: ['admin', 'user'],
     desktopOnly: true,
+    icon: (
+      <>
+        <path d="M21.21 15.89A10 10 0 1 1 8 2.83" />
+        <path d="M22 12A10 10 0 0 0 12 2v10z" />
+      </>
+    ),
+  },
+  {
+    to: '/config/categories',
+    label: 'Kategori',
+    group: 'atur',
+    roles: ['admin', 'user'],
+    desktopOnly: true,
+    icon: (
+      <>
+        <path d="M12.586 2.586A2 2 0 0 0 11.172 2H4a2 2 0 0 0-2 2v7.172a2 2 0 0 0 .586 1.414l8.704 8.704a2.426 2.426 0 0 0 3.42 0l6.58-6.58a2.426 2.426 0 0 0 0-3.42z" />
+        <circle cx="7.5" cy="7.5" r=".6" fill="currentColor" />
+      </>
+    ),
   },
   {
     to: '/config/tracked-items',
-    label: 'Tracked',
-    icon: (
-      <>
-        <path d="M6 8a6 6 0 1 1 12 0c0 7 3 9 3 9H3s3-2 3-9" />
-        <path d="M10.3 21a1.9 1.9 0 0 0 3.4 0" />
-      </>
-    ),
+    label: 'Barang Pantau',
+    group: 'atur',
     roles: ['admin', 'user'],
     desktopOnly: true,
+    icon: (
+      <>
+        <path d="M11 21.73a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73z" />
+        <path d="M12 22V12" />
+        <path d="m3.3 7 8.7 5 8.7-5" />
+      </>
+    ),
   },
   {
     to: '/config',
-    label: 'More',
+    label: 'Pengaturan',
+    mobileLabel: 'Lainnya',
+    group: 'atur',
+    end: true,
     icon: (
       <>
-        <circle cx="6" cy="12" r="1.7" fill="currentColor" />
-        <circle cx="12" cy="12" r="1.7" fill="currentColor" />
-        <circle cx="18" cy="12" r="1.7" fill="currentColor" />
+        <path d="M21 4h-7" />
+        <path d="M10 4H3" />
+        <path d="M21 12h-9" />
+        <path d="M8 12H3" />
+        <path d="M21 20h-5" />
+        <path d="M12 20H3" />
+        <path d="M14 2v4" />
+        <path d="M8 10v4" />
+        <path d="M16 18v4" />
       </>
     ),
   },
@@ -82,4 +128,11 @@ export function navItemsForRole(role: Role | undefined, options: { desktopOnly?:
     if (item.desktopOnly && !options.desktopOnly) return false;
     return true;
   });
+}
+
+export function groupedNavForRole(role: Role | undefined) {
+  const items = navItemsForRole(role, { desktopOnly: true });
+  return (['utama', 'atur'] as NavGroup[])
+    .map((group) => ({ group, label: NAV_GROUP_LABEL[group], items: items.filter((i) => i.group === group) }))
+    .filter((g) => g.items.length > 0);
 }
