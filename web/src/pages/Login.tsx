@@ -67,12 +67,13 @@ export default function Login() {
         </div>
 
         <div className="rounded-2xl border border-line bg-surface p-6 shadow-[var(--shadow-card)] sm:p-8">
-          <h2 className="text-lg font-extrabold tracking-tight text-ink">Sign in</h2>
+          <h2 className="text-lg font-extrabold tracking-tight text-ink">Masuk dulu</h2>
+          <p className="mt-1 text-sm text-muted">Lanjut catet keuanganmu.</p>
 
           <form onSubmit={handleSubmit} className="mt-5 space-y-4">
             {passwordChanged && (
               <div role="status" className="rounded-xl bg-income-soft px-3 py-2.5 text-sm font-semibold text-income">
-                Password updated. Sign in again with the new password.
+                Kata sandi sudah diganti. Masuk lagi pakai yang baru.
               </div>
             )}
 
@@ -84,13 +85,13 @@ export default function Login() {
                 onChange={(e) => setUsername(e.target.value)}
                 autoComplete="username"
                 required
-                placeholder="your username"
+                placeholder="username kamu"
                 className={inputClass}
               />
             </div>
 
             <div>
-              <label htmlFor="password" className={labelClass}>Password</label>
+              <label htmlFor="password" className={labelClass}>Kata sandi</label>
               <div className="relative">
                 <input
                   id="password"
@@ -105,7 +106,7 @@ export default function Login() {
                 <button
                   type="button"
                   onClick={() => setShowPassword((v) => !v)}
-                  aria-label={showPassword ? 'Hide password' : 'Show password'}
+                  aria-label={showPassword ? 'Sembunyikan kata sandi' : 'Tampilkan kata sandi'}
                   className="absolute right-1.5 top-1/2 flex h-10 w-10 -translate-y-1/2 cursor-pointer items-center justify-center rounded-lg text-muted transition-colors hover:text-ink"
                 >
                   <EyeIcon open={showPassword} />
@@ -124,7 +125,7 @@ export default function Login() {
               disabled={loading}
               className="min-h-12 w-full cursor-pointer rounded-xl bg-brand text-[15px] font-bold text-white transition-[opacity,transform] hover:opacity-90 active:scale-[.99] disabled:cursor-not-allowed disabled:opacity-60"
             >
-              {loading ? 'Logging in…' : 'Log in'}
+              {loading ? 'Sebentar…' : 'Masuk'}
             </button>
           </form>
         </div>
