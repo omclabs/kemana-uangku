@@ -4,6 +4,8 @@ import PageContainer from '../../components/PageContainer';
 import PageHeader from '../../components/PageHeader';
 import FieldRow from '../../components/FieldRow';
 import TileLookup from '../../components/TileLookup';
+import AccountBadge from '../../components/AccountBadge';
+import { accountGroup } from '../../lib/accountGroups';
 import { ApiError, apiFetch } from '../../lib/api';
 import { byName } from '../../lib/transaction-import-helpers';
 import { toDatetimeLocal, fromDatetimeLocal } from '../../lib/date';
@@ -355,6 +357,7 @@ export default function TransactionCsvImport() {
           onSelect={(id) => { setAccountId(id); setActiveLookup(null); }}
           onClose={() => setActiveLookup(null)}
           title="Akun"
+          groupBy={(a) => accountGroup(a.type)} icon={(a) => <AccountBadge name={a.name} type={a.type} />}
           allowParentSelection
         />
       )}
@@ -366,6 +369,7 @@ export default function TransactionCsvImport() {
           onSelect={(id) => { setDefaultCategoryId(id); setActiveLookup(null); }}
           onClose={() => setActiveLookup(null)}
           title="Kategori"
+          inlineChildren
           allowParentSelection={false}
         />
       )}

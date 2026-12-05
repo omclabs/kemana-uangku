@@ -9,6 +9,8 @@ import {
 import PageContainer from '../../components/PageContainer';
 import PageHeader from '../../components/PageHeader';
 import TileLookup from '../../components/TileLookup';
+import AccountBadge from '../../components/AccountBadge';
+import { accountGroup } from '../../lib/accountGroups';
 import Calculator from '../../components/Calculator';
 import StyledSelect from '../../components/StyledSelect';
 import ToggleSwitch from '../../components/ToggleSwitch';
@@ -800,18 +802,18 @@ export default function TransactionForm() {
       {activeLookup === 'account' && (
         <TileLookup items={pickableAccounts} value={accountId} onSelect={handleAccountSelect}
           onClose={() => setActiveLookup(null)} allowParentSelection
-          parentSelectable={(a) => a.visible === 1}
+          parentSelectable={(a) => a.visible === 1} groupBy={(a) => accountGroup(a.type)} icon={(a) => <AccountBadge name={a.name} type={a.type} />}
           title={type === 'transfer' ? 'Akun asal' : 'Akun'} />
       )}
       {activeLookup === 'transferTo' && (
         <TileLookup items={pickableAccounts} value={transferTo} onSelect={setTransferTo}
           onClose={() => setActiveLookup(null)} allowParentSelection
-          parentSelectable={(a) => a.visible === 1}
+          parentSelectable={(a) => a.visible === 1} groupBy={(a) => accountGroup(a.type)} icon={(a) => <AccountBadge name={a.name} type={a.type} />}
           title="Akun tujuan" />
       )}
       {activeLookup === 'category' && (
         <TileLookup items={categoryItems} value={categoryId} onSelect={handleCategorySelect}
-          onClose={() => setActiveLookup(null)} allowParentSelection={false} title="Kategori" />
+          onClose={() => setActiveLookup(null)} allowParentSelection={false} inlineChildren title="Kategori" />
       )}
 
       {/* ── Calculator overlays ──────────────────────────────────── */}
