@@ -400,7 +400,7 @@ export default function AccountPayment() {
           onSelect={setPaymentAccountId}
           onClose={() => setPickerOpen(false)}
           allowParentSelection
-          title="Payment Account"
+          title="Akun pembayaran"
         />
       )}
     </PageContainer>

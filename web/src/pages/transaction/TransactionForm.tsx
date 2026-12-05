@@ -801,17 +801,17 @@ export default function TransactionForm() {
         <TileLookup items={pickableAccounts} value={accountId} onSelect={handleAccountSelect}
           onClose={() => setActiveLookup(null)} allowParentSelection
           parentSelectable={(a) => a.visible === 1}
-          title={type === 'transfer' ? 'From Account' : 'Account'} />
+          title={type === 'transfer' ? 'Akun asal' : 'Akun'} />
       )}
       {activeLookup === 'transferTo' && (
         <TileLookup items={pickableAccounts} value={transferTo} onSelect={setTransferTo}
           onClose={() => setActiveLookup(null)} allowParentSelection
           parentSelectable={(a) => a.visible === 1}
-          title="To Account" />
+          title="Akun tujuan" />
       )}
       {activeLookup === 'category' && (
         <TileLookup items={categoryItems} value={categoryId} onSelect={handleCategorySelect}
-          onClose={() => setActiveLookup(null)} allowParentSelection={false} title="Category" />
+          onClose={() => setActiveLookup(null)} allowParentSelection={false} title="Kategori" />
       )}
 
       {/* ── Calculator overlays ──────────────────────────────────── */}
