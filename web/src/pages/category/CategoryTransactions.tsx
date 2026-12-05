@@ -2,15 +2,15 @@ import { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { categoryVisual } from '../../lib/categories';
 import { ApiError, apiFetch } from '../../lib/api';
-import { statFmt, truncateNote } from '../../lib/format';
+import { statFmt, trimCompactDecimals, truncateNote } from '../../lib/format';
 import PageContainer from '../../components/PageContainer';
 import { ChevronLeftIcon, ChevronRightIcon } from '../../components/compactIcons';
 import type { Account, Category, Transaction } from '../../lib/types';
 
 function chartLabel(value: number): string {
   const abs = Math.abs(value);
-  if (abs >= 1_000_000) return `${(abs / 1_000_000).toFixed(1)}M`;
-  if (abs >= 1_000) return `${Math.round(abs / 1_000)}K`;
+  if (abs >= 1_000_000) return `${trimCompactDecimals(abs / 1_000_000, 1)} jt`;
+  if (abs >= 1_000) return `${Math.round(abs / 1_000)} rb`;
   return String(Math.round(abs));
 }
 
