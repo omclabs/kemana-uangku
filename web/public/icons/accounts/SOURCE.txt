@@ -1,0 +1,6 @@
+Brand logos (bca, mandiri, cimb, ocbc, blu, seabank, gopay, ovo, shopee, emoney)
+come from the idn-finlogos npm package v2.5.0 (https://github.com/hafidznoor/idn-finlogos),
+files dist/icons/{bca,mandiri,cimb-niaga,ocbc-nisp,blu-bca,seabank,gopay,ovo,shopeepay,emoney}.svg.
+Only the xmlns attribute was added so they load as images. The logos are trademarks
+of their owners and are not covered by the package's MIT license.
+The other files here (bank, cash, wallet, ...) are generic outline icons.
