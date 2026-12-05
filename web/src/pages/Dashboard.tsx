@@ -38,7 +38,7 @@ function ChartSeriesPoint({
       <span style={{
         position: 'absolute', left: `${x}%`, top: `${y}%`,
         transform: anchorAbove ? `translate(${xAnchor}%, calc(-100% - 5px))` : `translate(${xAnchor}%, 5px)`,
-        fontSize: 11, fontWeight: 700, color, whiteSpace: 'nowrap',
+        fontSize: 10, fontWeight: 700, color, whiteSpace: 'nowrap',
       }}>
         {shortCurrency(value)}
       </span>
@@ -414,7 +414,7 @@ export default function Dashboard() {
                       >
                         <ChartSeriesPoint x={x} y={chartValueY(m.income)} xAnchor={xAnchor} anchorAbove={incomeIsHigher} color="var(--income)" value={m.income} isSelected={isSelected} />
                         <ChartSeriesPoint x={x} y={chartValueY(m.expense)} xAnchor={xAnchor} anchorAbove={!incomeIsHigher} color="var(--expense)" value={m.expense} isSelected={isSelected} />
-                        <span style={{ position: 'absolute', left: `${x}%`, bottom: 0, transform: `translateX(${xAnchor}%)`, fontSize: 12, fontWeight: isSelected ? 800 : 600, color: isSelected ? 'var(--ink)' : 'var(--muted)', whiteSpace: 'nowrap' }}>
+                        <span style={{ position: 'absolute', left: `${x}%`, bottom: 0, transform: `translateX(${xAnchor}%)`, fontSize: 11, fontWeight: isSelected ? 800 : 600, color: isSelected ? 'var(--ink)' : 'var(--muted)', whiteSpace: 'nowrap' }}>
                           {chartMonthLabel(m.month_key)}
                         </span>
                       </button>

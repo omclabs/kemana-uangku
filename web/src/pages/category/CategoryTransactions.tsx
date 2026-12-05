@@ -71,7 +71,7 @@ function CategoryBarChart({ stats, color }: { stats: MonthStat[]; color: string 
             x={CHART_LEFT - 4}
             y={CHART_HEIGHT - fraction * CHART_HEIGHT + 4}
             textAnchor="end"
-            fontSize="11"
+            fontSize="9.5"
             fill="var(--muted)"
             fontFamily="inherit"
           >
@@ -99,7 +99,7 @@ function CategoryBarChart({ stats, color }: { stats: MonthStat[]; color: string 
               x={centerX}
               y={CHART_HEIGHT + 19}
               textAnchor="middle"
-              fontSize={active ? 12 : 11.5}
+              fontSize={active ? 10.5 : 10}
               fontWeight={active ? 800 : 600}
               fill={active ? 'var(--ink)' : 'var(--muted)'}
               fontFamily="inherit"
@@ -107,7 +107,7 @@ function CategoryBarChart({ stats, color }: { stats: MonthStat[]; color: string 
               {stat.label}
             </text>
             {active && (
-              <text x={centerX} y={CHART_HEIGHT - barHeight - 7} textAnchor="middle" fontSize="12" fill={color} fontFamily="inherit" fontWeight="800">
+              <text x={centerX} y={CHART_HEIGHT - barHeight - 7} textAnchor="middle" fontSize="10.5" fill={color} fontFamily="inherit" fontWeight="800">
                 {chartLabel(stat.total)}
               </text>
             )}

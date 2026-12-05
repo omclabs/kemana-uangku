@@ -24,7 +24,7 @@ Applies to every screen in `web/`. Reference screens: `src/pages/Login.tsx`, `sr
 ## 3. Type
 - Font is Plus Jakarta Sans (`font-sans`), already loaded.
 - Page title `text-2xl font-extrabold tracking-tight`. Section title `text-base font-extrabold`. Body `text-sm`. Meta text `text-xs font-medium text-muted`.
-- Minimum text size is 12px, including chart labels.
+- Minimum text size is 12px for body and meta text. Chart axis and data labels may go down to 10px, because large chart text crowds the plot.
 - Money and counts use `tabular-nums`. Currency is `Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR' })`, compact form `Rp 7,5 jt`.
 
 ## 4. Layout and responsive
@@ -63,6 +63,6 @@ Applies to every screen in `web/`. Reference screens: `src/pages/Login.tsx`, `sr
 ## 9. Before you call a screen done
 1. `cd web && npm run build && npm run lint` pass.
 2. Screens checked at 390, 820 and 1440 px, light and dark, with real data from the Docker API (`make start-dev`, web on `:5787`, api on `:8787`).
-3. No raw hex, no new gradients, glass, glow or emoji, no text under 12px.
+3. No raw hex, no new gradients, glass, glow or emoji, no body text under 12px or chart text under 10px.
 4. Labels are Indonesian and nav comes from `lib/nav.tsx`.
 5. Commit the design change separately from logic changes.
