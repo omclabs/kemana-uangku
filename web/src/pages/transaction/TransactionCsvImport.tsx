@@ -299,56 +299,37 @@ export default function TransactionCsvImport() {
             <p className="text-sm text-muted">Ubah nominal atau keluarkan baris yang tidak ingin diimpor.</p>
           </div>
 
-          <div className="overflow-x-auto rounded-[var(--radius-card)] border border-line bg-surface shadow-[var(--shadow-card)]">
-            <table className="w-full border-collapse">
-              <thead className="bg-surface-2 text-left text-xs font-bold text-muted">
-                <tr>
-                  <th className="px-3 py-3">Sertakan</th>
-                  <th className="px-3 py-3">Deskripsi</th>
-                  <th className="px-3 py-3 text-right">Nominal</th>
-                </tr>
-              </thead>
-              <tbody>
-                {draft.draft_items.map((row) => (
-                  <tr key={row.id} className="border-t border-line align-top">
-                    <td className="px-3 py-3">
-                      <input
-                        type="checkbox"
-                        aria-label={`Sertakan ${row.description}`}
-                        checked={row.included}
-                        onChange={(event) => updateRow(row.id, { included: event.target.checked })}
-                        className="mt-2 h-5 w-5 accent-[var(--brand)]"
-                      />
-                    </td>
-                    <td className="max-w-[220px] px-3 py-3">
-                      <p className={`truncate pt-2 text-sm font-semibold ${row.included && !row.description.trim() ? 'text-expense' : 'text-ink'}`}>
-                        {row.description}
-                      </p>
-                      {row.warnings.length > 0 && (
-                        <div className="mt-1.5 space-y-1">
-                          {row.warnings.map((warning, index) => (
-                            <p key={`${warning.code}-${index}`} className="text-xs font-medium text-warn">
-                              {warning.message}
-                            </p>
-                          ))}
-                        </div>
-                      )}
-                    </td>
-                    <td className="px-3 py-3 text-right">
-                      <input
-                        type="number"
-                        step="1"
-                        aria-label={`Nominal ${row.description}`}
-                        value={row.amount}
-                        onChange={(event) => updateRow(row.id, { amount: Number(event.target.value) })}
-                        className={`min-h-11 w-32 rounded-xl border px-3 text-right text-sm tabular-nums text-ink focus:border-accent ${row.included && row.amount === 0 ? 'border-expense bg-expense-soft' : 'border-line bg-surface-2'}`}
-                      />
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+          <ul className="divide-y divide-line overflow-hidden rounded-[var(--radius-card)] border border-line bg-surface shadow-[var(--shadow-card)]">
+            {draft.draft_items.map((row) => (
+              <li key={row.id} className="flex items-start gap-3 p-4">
+                <input
+                  type="checkbox"
+                  aria-label={`Sertakan ${row.description}`}
+                  checked={row.included}
+                  onChange={(event) => updateRow(row.id, { included: event.target.checked })}
+                  className="mt-3 h-5 w-5 shrink-0 accent-[var(--brand)]"
+                />
+                <div className="min-w-0 flex-1 pt-2.5">
+                  <p className={`break-words text-sm font-semibold ${row.included && !row.description.trim() ? 'text-expense' : 'text-ink'}`}>
+                    {row.description || 'Tanpa deskripsi'}
+                  </p>
+                  {row.warnings.map((warning, index) => (
+                    <p key={`${warning.code}-${index}`} className="mt-1 text-xs font-medium text-warn">
+                      {warning.message}
+                    </p>
+                  ))}
+                </div>
+                <input
+                  type="number"
+                  step="1"
+                  aria-label={`Nominal ${row.description}`}
+                  value={row.amount}
+                  onChange={(event) => updateRow(row.id, { amount: Number(event.target.value) })}
+                  className={`min-h-11 w-28 shrink-0 rounded-xl border px-3 text-right text-sm tabular-nums text-ink focus:border-accent sm:w-36 ${row.included && row.amount === 0 ? 'border-expense bg-expense-soft' : 'border-line bg-surface-2'}`}
+                />
+              </li>
+            ))}
+          </ul>
 
           {error && (
             <div role="alert" className="rounded-xl bg-expense-soft px-3.5 py-2.5 text-sm font-medium text-expense">{error}</div>
