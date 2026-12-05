@@ -24,6 +24,8 @@
   --income-soft: rgba(111,203,162,.22);
   --expense:     #B3434E;
   --expense-soft:rgba(238,143,160,.22);
+  --warn:        #8A5A00;   /* amber text on --warn-soft (5.3:1) */
+  --warn-soft:   rgba(242,196,109,.28);
   --radius-card: 20px;
   --radius-ctl:  14px;
   --shadow-card: 0 1px 2px rgba(35,51,43,.04), 0 10px 28px -16px rgba(35,51,43,.14);
@@ -45,6 +47,8 @@
   --income-soft: rgba(111,211,158,.16);
   --expense:     #F29AA3;
   --expense-soft:rgba(242,154,163,.16);
+  --warn:        #F2C46D;
+  --warn-soft:   rgba(242,196,109,.16);
   --shadow-card: 0 1px 2px rgba(0,0,0,.25), 0 10px 28px -16px rgba(0,0,0,.45);
 }
 
@@ -71,6 +75,8 @@
   --color-income-soft:  var(--income-soft);
   --color-expense:      var(--expense);
   --color-expense-soft: var(--expense-soft);
+  --color-warn:         var(--warn);
+  --color-warn-soft:    var(--warn-soft);
   --font-sans: "Plus Jakarta Sans", system-ui, "Segoe UI", Roboto, sans-serif;
 }
 
