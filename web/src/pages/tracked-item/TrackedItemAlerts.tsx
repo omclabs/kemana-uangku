@@ -4,9 +4,9 @@ import PageContainer from '../../components/PageContainer';
 import PageHeader from '../../components/PageHeader';
 import { ChevronRightIcon } from '../../components/compactIcons';
 import { ApiError, apiFetch } from '../../lib/api';
-import { categoryVisual, initial } from '../../lib/categories';
+import CategoryBadge from '../../components/CategoryBadge';
 import { daysLabel, daysLeft, formatRunOutDate } from '../../lib/trackedItems';
-import type { TrackedItem } from '../../lib/types';
+import type { Category, TrackedItem } from '../../lib/types';
 
 type Urgency = 'habis' | 'segera' | 'mendatang';
 
@@ -25,8 +25,9 @@ function urgencyOf(days: number | null): Urgency {
 
 const numberFmt = new Intl.NumberFormat('id-ID', { maximumFractionDigits: 1 });
 
-function AlertCard({ item, days }: { item: TrackedItem; days: number | null }) {
-  const visual = categoryVisual(item.name);
+function AlertCard({ item, days, categories }: { item: TrackedItem; days: number | null; categories: Category[] }) {
+  const category = categories.find((c) => c.id === item.category_id);
+  const parent = categories.find((c) => c.id === category?.parent_id);
   const meta = URGENCY_META[urgencyOf(days)];
   const href = `/transactions/new?category_id=${encodeURIComponent(item.category_id)}&tracked_item_id=${encodeURIComponent(item.id)}`;
 
@@ -35,12 +36,7 @@ function AlertCard({ item, days }: { item: TrackedItem; days: number | null }) {
       to={href}
       className="flex items-center gap-3 rounded-2xl border border-line bg-surface p-4 shadow-[var(--shadow-card)] transition-colors hover:border-accent"
     >
-      <span
-        className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-base font-extrabold"
-        style={{ background: visual.soft, color: visual.color }}
-      >
-        {initial(item.name)}
-      </span>
+      <CategoryBadge name={item.category_name} icon={category?.icon} parentName={parent?.name} large />
 
       <div className="min-w-0 flex-1">
         <div className="truncate text-sm font-bold text-ink">{item.name}</div>
@@ -68,6 +64,7 @@ function AlertCard({ item, days }: { item: TrackedItem; days: number | null }) {
 
 export default function TrackedItemAlerts() {
   const [items, setItems] = useState<TrackedItem[]>([]);
+  const [categories, setCategories] = useState<Category[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [nowSec] = useState(() => Math.floor(Date.now() / 1000));
@@ -84,6 +81,12 @@ export default function TrackedItemAlerts() {
       .finally(() => {
         if (!cancelled) setLoading(false);
       });
+    // Icons only: the alerts still work if categories fail to load.
+    apiFetch<Category[]>('/categories?include_inactive=true')
+      .then((list) => {
+        if (!cancelled) setCategories(list);
+      })
+      .catch(() => {});
     return () => {
       cancelled = true;
     };
@@ -151,7 +154,7 @@ export default function TrackedItemAlerts() {
               </div>
               <div className="grid gap-3 md:grid-cols-2">
                 {section.rows.map((r) => (
-                  <AlertCard key={r.item.id} item={r.item} days={r.days} />
+                  <AlertCard key={r.item.id} item={r.item} days={r.days} categories={categories} />
                 ))}
               </div>
             </section>

@@ -2,6 +2,8 @@ import type { PointerEvent as ReactPointerEvent } from 'react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { categoryVisual } from '../../lib/categories';
+import MaskIcon from '../../components/MaskIcon';
+import { categoryIconUrl } from '../../lib/categoryIcons';
 import { ApiError, apiFetch, getUser } from '../../lib/api';
 import { statFmt, signedFmt, truncateNote, maskAmount } from '../../lib/format';
 import type { Account, Category, Transaction } from '../../lib/types';
@@ -169,6 +171,10 @@ export default function TransactionList() {
     return () => { cancelled = true; };
   }, []);
 
+  const categoryMeta = (id: string | null) => {
+    const c = categories.find((x) => x.id === id);
+    return { icon: c?.icon ?? null, parentName: categories.find((p) => p.id === c?.parent_id)?.name ?? null };
+  };
   const accountName  = (id: string | null) => id ? (accounts.find((a) => a.id === id)?.name ?? 'Tidak diketahui') : '';
   const categoryName = (id: string | null) => id ? (categories.find((c) => c.id === id)?.name ?? 'Tidak diketahui') : '';
 
@@ -648,6 +654,7 @@ export default function TransactionList() {
                       transaction={t}
                       accountName={accountName}
                       categoryName={categoryName}
+                      categoryMeta={categoryMeta}
                       selected={false}
                       selectionMode={false}
                       selectable={false}
@@ -708,6 +715,7 @@ export default function TransactionList() {
                       transaction={t}
                       accountName={accountName}
                       categoryName={categoryName}
+                      categoryMeta={categoryMeta}
                       selected={selectedIdSet.has(t.id)}
                       selectionMode={selectionMode}
                       selectable={selectableGroup}
@@ -773,7 +781,7 @@ export default function TransactionList() {
 }
 
 function TransactionRow({
-  transaction: t, accountName, categoryName, onMarkPaid,
+  transaction: t, accountName, categoryName, categoryMeta, onMarkPaid,
   selected,
   selectionMode,
   selectable,
@@ -786,6 +794,7 @@ function TransactionRow({
   transaction: Transaction;
   accountName: (id: string | null) => string;
   categoryName: (id: string | null) => string;
+  categoryMeta: (id: string | null) => { icon: string | null; parentName: string | null };
   selected: boolean;
   selectionMode: boolean;
   selectable: boolean;
@@ -799,7 +808,8 @@ function TransactionRow({
   const isTransfer = t.transfer_to !== null;
   const isDeposit = t.type === 'income';
   const categoryLabel = categoryName(t.category_id);
-  const visual = categoryVisual(isTransfer ? 'transfer' : categoryLabel);
+  const meta = categoryMeta(t.category_id);
+  const visual = categoryVisual(isTransfer ? 'transfer' : (meta.parentName ?? categoryLabel));
   const label = noteOverride ?? truncateNote(t.note);
   const sublabel = isTransfer
     ? `Transfer · ${accountName(t.account_id)}`
@@ -884,7 +894,7 @@ function TransactionRow({
               <path d={isDeposit ? 'M5 12h14M15 6l6 6-6 6' : 'M19 12H5M9 6l-6 6 6 6'} />
             </svg>
           ) : (
-            (categoryLabel || 'T').trim()[0].toUpperCase()
+            <MaskIcon src={categoryIconUrl(categoryLabel, meta.parentName, meta.icon)} size={20} />
           )}
         </span>
 
