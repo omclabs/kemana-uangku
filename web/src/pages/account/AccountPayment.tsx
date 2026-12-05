@@ -198,7 +198,7 @@ export default function AccountPayment() {
         info="Pilih transaksi kartu yang akan dilunasi, lalu pilih akun sumber pembayaran."
       />
 
-      <div className="mx-auto grid w-full max-w-3xl gap-4 pb-14">
+      <div className="mx-auto grid w-full max-w-3xl gap-4">
         <div className="flex items-center justify-between gap-2">
             <button type="button" aria-label="Bulan sebelumnya" className={stepClass} onClick={() => setSelectedMonth((current) => new Date(current.getFullYear(), current.getMonth() - 1, 1))}>
               <ChevronLeftIcon />
@@ -306,7 +306,7 @@ export default function AccountPayment() {
           </div>
         )}
 
-        <div className="sticky bottom-1 z-10 flex items-center justify-between gap-3 rounded-[var(--radius-card)] border border-line bg-surface p-3 pl-4 shadow-[var(--shadow-card)]">
+        <div className="sticky bottom-0 z-10 flex items-center justify-between gap-3 rounded-[var(--radius-card)] border border-line bg-surface p-3 pl-4 shadow-[var(--shadow-card)]">
           <dl className="min-w-0">
             <dt className="text-xs font-medium text-muted">{selectedIds.length} transaksi dipilih</dt>
             <dd className="truncate text-base font-extrabold tabular-nums text-expense">Rp {statFmt(selectedTotal)}</dd>
