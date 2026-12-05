@@ -152,7 +152,7 @@ export default function Dashboard() {
     ?? monthTx.filter((t) => t.type === 'expense' && (t.transfer_to === null || flaggedAccountIds.has(t.transfer_to))).reduce((s, t) => s + t.amount, 0);
 
   const categoryName = (id: string | null) =>
-    categories.find((c) => c.id === id)?.name ?? 'Other';
+    categories.find((c) => c.id === id)?.name ?? 'Lainnya';
 
   const categoryTransactions = monthTx.filter(
     (transaction): transaction is Transaction & { type: 'income' | 'expense' } =>
@@ -185,7 +185,7 @@ export default function Dashboard() {
       color: DONUT_COLORS[index],
     })),
     ...(otherDonutTotal > 0 ? [{
-      name: 'Others',
+      name: 'Lainnya',
       amount: otherDonutTotal,
       pct: donutTotal > 0 ? (otherDonutTotal / donutTotal) * 100 : 0,
       color: DONUT_COLORS[DONUT_COLORS.length - 1],
