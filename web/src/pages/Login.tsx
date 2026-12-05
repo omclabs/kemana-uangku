@@ -10,6 +10,16 @@ interface LoginResponse {
   user: SessionUser;
 }
 
+function loginErrorMessage(err: unknown): string {
+  if (err instanceof ApiError) {
+    if (err.status === 401) return 'Username atau kata sandi salah.';
+    if (err.status === 429) return 'Terlalu banyak percobaan. Coba lagi sekitar 15 menit lagi.';
+    if (err.status === 400) return 'Username dan kata sandi wajib diisi dengan benar.';
+    return 'Gagal masuk. Coba lagi sebentar.';
+  }
+  return 'Tidak bisa terhubung ke server. Periksa koneksi lalu coba lagi.';
+}
+
 export default function Login() {
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
@@ -35,7 +45,7 @@ export default function Login() {
         state: res.must_change_password ? { mustChangePassword: true } : undefined,
       });
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : 'Login failed');
+      setError(loginErrorMessage(err));
     } finally {
       setLoading(false);
     }
