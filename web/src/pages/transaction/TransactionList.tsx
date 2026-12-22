@@ -603,7 +603,7 @@ export default function TransactionList() {
             <p className={`truncate text-base font-extrabold tabular-nums ${summary.total >= 0 ? 'text-income' : 'text-expense'}`}>{maskAmount(signedFmt(summary.total), amountsVisible)}</p>
           </div>
         </div>
-        {(summary.income > 0 || summary.expense > 0) && (
+        {(summary.income > 0 || summary.expense > 0) && spentPct <= 200 && (
           <div className="mt-4">
             <div className="mb-1.5 flex justify-between gap-3 text-sm">
               <span className="font-semibold text-muted">Pengeluaran dari pemasukan</span>
