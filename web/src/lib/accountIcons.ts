@@ -12,6 +12,7 @@ export const BRAND_PRESETS: Array<{ key: string; label: string; match: RegExp }>
   { key: 'cimb', label: 'CIMB', match: /cimb/i },
   { key: 'ocbc', label: 'OCBC', match: /ocbc/i },
   { key: 'emoney', label: 'e-money', match: /e-?money/i },
+  { key: 'bpjstk', label: 'BPJS TK', match: /bpjs\s?(tk|ketenagakerjaan)|jamsostek/i },
 ];
 
 export const GENERIC_PRESETS: Array<{ key: string; label: string }> = [
