@@ -55,12 +55,20 @@ function groupByDate(txs: Transaction[]) {
   return groups;
 }
 
-function DayLabel({ date }: { date: Date }) {
+// Folded days are kept for the browser session, so they stay folded after
+// opening a transaction and coming back.
+const COLLAPSED_DAYS_KEY = 'ku-collapsed-days';
+
+function loadCollapsedDays(): Set<string> {
+  return new Set((sessionStorage.getItem(COLLAPSED_DAYS_KEY) ?? '').split(',').filter(Boolean));
+}
+
+function DayLabel({ date, hideMonthOnPhone = false }: { date: Date; hideMonthOnPhone?: boolean }) {
   return (
     <>
       <span className="min-w-7 text-lg font-extrabold leading-none tabular-nums text-ink">{String(date.getDate()).padStart(2, '0')}</span>
       <span className="shrink-0 rounded-md bg-brand px-2 py-0.5 text-xs font-bold text-white">{date.toLocaleString('id-ID', { weekday: 'short' })}</span>
-      <span className="flex-1 text-xs font-medium tabular-nums text-muted">{`${String(date.getMonth() + 1).padStart(2, '0')}.${date.getFullYear()}`}</span>
+      <span className={`flex-1 text-xs font-medium tabular-nums text-muted ${hideMonthOnPhone ? 'hidden sm:block' : ''}`}>{`${String(date.getMonth() + 1).padStart(2, '0')}.${date.getFullYear()}`}</span>
     </>
   );
 }
@@ -142,6 +150,7 @@ export default function TransactionList() {
     groupKey: null,
     ids: [],
   });
+  const [collapsedDays, setCollapsedDays] = useState(loadCollapsedDays);
   const [selectedMonth, setSelectedMonth] = useState(() => {
     const n = new Date();
     return new Date(n.getFullYear(), n.getMonth(), 1);
@@ -197,6 +206,13 @@ export default function TransactionList() {
   function setSelectedMonthAndReset(nextMonth: Date) {
     clearSelection();
     setSelectedMonth(nextMonth);
+  }
+
+  function toggleDay(dayKey: string) {
+    const next = new Set(collapsedDays);
+    if (!next.delete(dayKey)) next.add(dayKey);
+    sessionStorage.setItem(COLLAPSED_DAYS_KEY, [...next].join(','));
+    setCollapsedDays(next);
   }
 
   function startSelection(groupKey: string, transactionId: string) {
@@ -689,6 +705,7 @@ export default function TransactionList() {
               (latest, transaction) => Math.max(latest, transaction.date),
               group.date
             );
+            const collapsed = collapsedDays.has(group.key);
             const selectableGroup = !selectionMode || selectedGroupKey === group.key;
             const selectedGroupItems = selectionMode && selectedGroupKey === group.key
               ? group.items.filter((transaction) => selectedIdSet.has(transaction.id))
@@ -700,35 +717,54 @@ export default function TransactionList() {
             const withdrawalTotal = totalsSource.reduce((sum, transaction) => sum + txExpense(transaction, flaggedAccountIds), 0);
             return (
               <section key={group.key} className={`overflow-hidden ${cardClass}`}>
-                <button
-                  type="button"
-                  onClick={() => navigate(`/transactions/new?date=${encodeURIComponent(toDatetimePreset(latestGroupDate))}`)}
-                  className="flex w-full cursor-pointer items-center gap-2.5 border-b border-line bg-surface-2 px-4 py-2.5 text-left transition-colors hover:bg-line/40"
-                >
-                  <DayLabel date={groupDate} />
-                  {depositTotal !== 0 && <span className="whitespace-nowrap text-sm font-bold tabular-nums text-income">Rp {new Intl.NumberFormat('id-ID').format(depositTotal)}</span>}
-                  {withdrawalTotal !== 0 && <span className="whitespace-nowrap text-sm font-bold tabular-nums text-expense">Rp {new Intl.NumberFormat('id-ID').format(withdrawalTotal)}</span>}
-                  <span className="shrink-0 text-xs font-bold text-accent">Tambah</span>
-                </button>
-                <ul>
-                  {group.items.map((t) => (
-                    <TransactionRow
-                      key={t.id}
-                      transaction={t}
-                      accountName={accountName}
-                      categoryName={categoryName}
-                      categoryMeta={categoryMeta}
-                      selected={selectedIdSet.has(t.id)}
-                      selectionMode={selectionMode}
-                      selectable={selectableGroup}
-                      onOpen={() => navigate(`/transactions/${t.id}/edit`)}
-                      onLongPress={() => startSelection(group.key, t.id)}
-                      onToggleSelect={() => toggleTransactionSelection(group.key, t.id)}
-                      onMarkPaid={markPaid}
-                      showPaymentAction={!isReimbursement}
-                    />
-                  ))}
-                </ul>
+                <div className={`flex bg-surface-2 ${collapsed ? '' : 'border-b border-line'}`}>
+                  <button
+                    type="button"
+                    aria-expanded={!collapsed}
+                    // Folding would hide selected rows that a bulk change still applies to.
+                    disabled={selectedGroupKey === group.key}
+                    onClick={() => toggleDay(group.key)}
+                    className="flex min-h-11 min-w-0 flex-1 cursor-pointer items-center gap-2.5 py-2.5 pl-3 pr-2 text-left transition-colors hover:bg-line/40"
+                  >
+                    <span className={`shrink-0 text-muted transition-transform duration-150 ${collapsed ? '' : 'rotate-90'}`}>
+                      <ChevronRightIcon size={14} />
+                    </span>
+                    <DayLabel date={groupDate} hideMonthOnPhone />
+                    <span className="ml-auto flex shrink-0 flex-col items-end sm:flex-row sm:gap-2.5">
+                      {depositTotal !== 0 && <span className="whitespace-nowrap text-sm font-bold tabular-nums text-income">Rp {new Intl.NumberFormat('id-ID').format(depositTotal)}</span>}
+                      {withdrawalTotal !== 0 && <span className="whitespace-nowrap text-sm font-bold tabular-nums text-expense">Rp {new Intl.NumberFormat('id-ID').format(withdrawalTotal)}</span>}
+                    </span>
+                  </button>
+                  <button
+                    type="button"
+                    aria-label={`Tambah transaksi tanggal ${groupDate.getDate()}`}
+                    onClick={() => navigate(`/transactions/new?date=${encodeURIComponent(toDatetimePreset(latestGroupDate))}`)}
+                    className="shrink-0 cursor-pointer pl-2 pr-4 text-xs font-bold text-accent transition-colors hover:bg-line/40"
+                  >
+                    Tambah
+                  </button>
+                </div>
+                {!collapsed && (
+                  <ul>
+                    {group.items.map((t) => (
+                      <TransactionRow
+                        key={t.id}
+                        transaction={t}
+                        accountName={accountName}
+                        categoryName={categoryName}
+                        categoryMeta={categoryMeta}
+                        selected={selectedIdSet.has(t.id)}
+                        selectionMode={selectionMode}
+                        selectable={selectableGroup}
+                        onOpen={() => navigate(`/transactions/${t.id}/edit`)}
+                        onLongPress={() => startSelection(group.key, t.id)}
+                        onToggleSelect={() => toggleTransactionSelection(group.key, t.id)}
+                        onMarkPaid={markPaid}
+                        showPaymentAction={!isReimbursement}
+                      />
+                    ))}
+                  </ul>
+                )}
               </section>
             );
           })}
