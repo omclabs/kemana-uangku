@@ -5,7 +5,8 @@ import { categoryVisual } from '../../lib/categories';
 import MaskIcon from '../../components/MaskIcon';
 import { categoryIconUrl } from '../../lib/categoryIcons';
 import { ApiError, apiFetch, getUser } from '../../lib/api';
-import { statFmt, signedFmt, truncateNote, maskAmount } from '../../lib/format';
+import { signedFmt, totalFmt, truncateNote, maskAmount, isInflow } from '../../lib/format';
+import ReturnBadge from '../../components/ReturnBadge';
 import type { Account, Category, Transaction } from '../../lib/types';
 import PageContainer from '../../components/PageContainer';
 import PageHeader from '../../components/PageHeader';
@@ -381,7 +382,7 @@ export default function TransactionList() {
   const spentPct = summary.income > 0
     ? (summary.expense / summary.income) * 100
     : (summary.expense > 0 ? 100 : 0);
-  const spentPctClamped = Math.min(spentPct, 100);
+  const spentPctClamped = Math.min(Math.max(spentPct, 0), 100);
   const sharedCells = calendar.cells.map((cell) => ({ ...cell, deposit: cell.income, withdrawal: cell.expense }));
   const sharedMonths = yearMonths.map((month) => ({
     ...month,
@@ -390,10 +391,11 @@ export default function TransactionList() {
     weeks: month.weeks.map((week) => ({ ...week, deposit: week.income, withdrawal: week.expense })),
   }));
   // Bulk edit: one PUT per selected row, using the existing API. Transfer and
-  // fee rows cannot change category or account. A category must match the row
+  // fee rows, returns and returned rows cannot change category or account. A category must match the row
   // type, so a category change needs an all-income or all-expense selection.
   // A row already paid by a card payment cannot change account.
-  const isPlainRow = (row: Transaction) => row.type !== 'transfer' && row.transfer_to === null && row.parent_transaction_id === null;
+  const isPlainRow = (row: Transaction) => row.type !== 'transfer' && row.transfer_to === null && row.parent_transaction_id === null
+    && !row.return_of_transaction_id && !row.returned_by_transaction_id;
 
   function openBulkPicker(kind: 'category' | 'account') {
     setBulkMenuOpen(false);
@@ -402,8 +404,8 @@ export default function TransactionList() {
       setBulkNotice({
         tone: 'error',
         text: kind === 'category'
-          ? 'Transfer dan biaya admin tidak bisa diubah kategorinya.'
-          : 'Transfer, biaya admin, dan transaksi yang sudah dibayar kartu tidak bisa dipindah akun.',
+          ? 'Transfer, biaya admin, dan transaksi retur tidak bisa diubah kategorinya.'
+          : 'Transfer, biaya admin, transaksi retur, dan transaksi yang sudah dibayar kartu tidak bisa dipindah akun.',
       });
       return;
     }
@@ -592,11 +594,11 @@ export default function TransactionList() {
         <div className="mt-3 flex flex-col gap-2.5 sm:grid sm:grid-cols-3 sm:gap-3">
           <div className="flex items-baseline justify-between gap-3 sm:block">
             <p className="text-xs font-medium text-muted">Masuk</p>
-            <p className="text-base font-extrabold tabular-nums text-income">{maskAmount(`Rp ${statFmt(summary.income)}`, amountsVisible)}</p>
+            <p className="text-base font-extrabold tabular-nums text-income">{maskAmount(`Rp ${totalFmt(summary.income)}`, amountsVisible)}</p>
           </div>
           <div className="flex items-baseline justify-between gap-3 sm:block">
             <p className="text-xs font-medium text-muted">Keluar</p>
-            <p className="text-base font-extrabold tabular-nums text-expense">{maskAmount(`Rp ${statFmt(summary.expense)}`, amountsVisible)}</p>
+            <p className="text-base font-extrabold tabular-nums text-expense">{maskAmount(`Rp ${totalFmt(summary.expense)}`, amountsVisible)}</p>
           </div>
           <div className="flex items-baseline justify-between gap-3 sm:block">
             <p className="text-xs font-medium text-muted">Selisih</p>
@@ -704,8 +706,8 @@ export default function TransactionList() {
                   className="flex w-full cursor-pointer items-center gap-2.5 border-b border-line bg-surface-2 px-4 py-2.5 text-left transition-colors hover:bg-line/40"
                 >
                   <DayLabel date={groupDate} />
-                  {depositTotal > 0 && <span className="whitespace-nowrap text-sm font-bold tabular-nums text-income">Rp {new Intl.NumberFormat('id-ID').format(depositTotal)}</span>}
-                  {withdrawalTotal > 0 && <span className="whitespace-nowrap text-sm font-bold tabular-nums text-expense">Rp {new Intl.NumberFormat('id-ID').format(withdrawalTotal)}</span>}
+                  {depositTotal !== 0 && <span className="whitespace-nowrap text-sm font-bold tabular-nums text-income">Rp {new Intl.NumberFormat('id-ID').format(depositTotal)}</span>}
+                  {withdrawalTotal !== 0 && <span className="whitespace-nowrap text-sm font-bold tabular-nums text-expense">Rp {new Intl.NumberFormat('id-ID').format(withdrawalTotal)}</span>}
                   <span className="shrink-0 text-xs font-bold text-accent">Tambah</span>
                 </button>
                 <ul>
@@ -806,7 +808,7 @@ function TransactionRow({
   noteOverride?: string;
 }) {
   const isTransfer = t.transfer_to !== null;
-  const isDeposit = t.type === 'income';
+  const isDeposit = isInflow(t.type === 'income', t.amount);
   const categoryLabel = categoryName(t.category_id);
   const meta = categoryMeta(t.category_id);
   const visual = categoryVisual(isTransfer ? 'transfer' : (meta.parentName ?? categoryLabel));
@@ -859,7 +861,7 @@ function TransactionRow({
   }, []);
 
   const selectionAffordance = selectionMode && selectable;
-  const amountCls = isDeposit ? 'text-income' : t.type === 'expense' ? 'text-expense' : 'text-ink';
+  const amountCls = t.type === 'transfer' ? 'text-ink' : isDeposit ? 'text-income' : 'text-expense';
 
   return (
     <li className="border-b border-line last:border-b-0">
@@ -900,12 +902,15 @@ function TransactionRow({
 
         <span className="min-w-0 flex-1">
           <span className="block truncate text-sm font-bold text-ink">{label || categoryLabel || 'Transaksi'}</span>
-          {sublabel && <span className="block truncate text-xs font-medium text-muted">{sublabel}</span>}
+          <span className="flex items-center gap-2">
+            <ReturnBadge transaction={t} />
+            {sublabel && <span className="min-w-0 truncate text-xs font-medium text-muted">{sublabel}</span>}
+          </span>
         </span>
 
         <span className="flex shrink-0 flex-col items-end gap-1">
           <span className={`text-sm font-extrabold tabular-nums ${amountCls}`}>
-            {isDeposit ? '+' : t.type === 'expense' ? '−' : ''}Rp {new Intl.NumberFormat('id-ID').format(Math.abs(t.amount))}
+            {t.type === 'transfer' ? '' : isDeposit ? '+' : '−'}Rp {new Intl.NumberFormat('id-ID').format(Math.abs(t.amount))}
           </span>
           {showPaymentAction && t.paid_status === 'settle' && (
             <button

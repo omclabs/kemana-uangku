@@ -4,7 +4,8 @@ import { categoryVisual } from '../../lib/categories';
 import MaskIcon from '../../components/MaskIcon';
 import { categoryIconUrl } from '../../lib/categoryIcons';
 import { ApiError, apiFetch } from '../../lib/api';
-import { statFmt, truncateNote } from '../../lib/format';
+import { isInflow, statFmt, totalFmt, truncateNote } from '../../lib/format';
+import ReturnBadge from '../../components/ReturnBadge';
 import { ChevronLeftIcon, ChevronRightIcon } from '../../components/compactIcons';
 import type { Account, Category, Transaction } from '../../lib/types';
 import {
@@ -355,13 +356,13 @@ export default function AccountTransactions() {
 
   const summaryItems = isCreditCard
     ? [
-        { label: 'Masuk', value: statFmt(summary.deposit), cls: 'text-income' },
-        { label: 'Keluar', value: statFmt(summary.withdrawal), cls: 'text-expense' },
+        { label: 'Masuk', value: totalFmt(summary.deposit), cls: 'text-income' },
+        { label: 'Keluar', value: totalFmt(summary.withdrawal), cls: 'text-expense' },
         { label: 'Tersedia', value: statFmt(account.credit_limit != null ? account.credit_limit + ownBalance : summary.balance), cls: 'text-accent' },
       ]
     : [
-        { label: 'Masuk', value: statFmt(summary.deposit), cls: 'text-income' },
-        { label: 'Keluar', value: statFmt(summary.withdrawal), cls: 'text-expense' },
+        { label: 'Masuk', value: totalFmt(summary.deposit), cls: 'text-income' },
+        { label: 'Keluar', value: totalFmt(summary.withdrawal), cls: 'text-expense' },
         { label: 'Selisih', value: statFmt(summary.total), cls: 'text-ink' },
         { label: 'Saldo', value: statFmt(summary.balance), cls: 'text-accent' },
       ];
@@ -499,15 +500,15 @@ export default function AccountTransactions() {
                   <span className="min-w-7 text-lg font-extrabold leading-none tabular-nums text-ink">{String(group.day).padStart(2, '0')}</span>
                   <span className="shrink-0 rounded-md bg-brand px-2 py-0.5 text-xs font-bold text-white">{group.dayLabel}</span>
                   <span className="flex-1 text-xs font-medium tabular-nums text-muted">{group.dateStr}</span>
-                  {group.deposit > 0 && <span className="whitespace-nowrap text-sm font-bold tabular-nums text-income">Rp {statFmt(group.deposit)}</span>}
-                  {group.withdrawal > 0 && <span className="whitespace-nowrap text-sm font-bold tabular-nums text-expense">Rp {statFmt(group.withdrawal)}</span>}
+                  {group.deposit !== 0 && <span className="whitespace-nowrap text-sm font-bold tabular-nums text-income">Rp {totalFmt(group.deposit)}</span>}
+                  {group.withdrawal !== 0 && <span className="whitespace-nowrap text-sm font-bold tabular-nums text-expense">Rp {totalFmt(group.withdrawal)}</span>}
                   <span className="shrink-0 text-xs font-bold text-accent">Tambah</span>
                 </button>
 
                 <ul>
                   {group.items.map((transaction) => {
                     const category = catMap.get(transaction.category_id ?? '');
-                    const isDeposit = id ? classifyTx(transaction, id) === 'deposit' : false;
+                    const isDeposit = isInflow(id ? classifyTx(transaction, id) === 'deposit' : false, transaction.amount);
                     const visual = categoryVisual(transaction.type === 'transfer' ? 'transfer' : category?.name);
                     const label = truncateNote(transaction.note);
                     const sublabel = transaction.type === 'transfer' ? 'Transfer' : category?.name ?? '';
@@ -533,7 +534,10 @@ export default function AccountTransactions() {
                           </span>
                           <span className="min-w-0 flex-1">
                             <span className="block truncate text-sm font-bold text-ink">{label || sublabel || 'Transaksi'}</span>
-                            {sublabel && label && <span className="block truncate text-xs font-medium text-muted">{sublabel}</span>}
+                            <span className="flex items-center gap-2">
+                              <ReturnBadge transaction={transaction} />
+                              {sublabel && label && <span className="min-w-0 truncate text-xs font-medium text-muted">{sublabel}</span>}
+                            </span>
                           </span>
                           <span className={`shrink-0 text-sm font-extrabold tabular-nums ${isDeposit ? 'text-income' : 'text-expense'}`}>
                             {isDeposit ? '+' : '−'}Rp {statFmt(transaction.amount)}

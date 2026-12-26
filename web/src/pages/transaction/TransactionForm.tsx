@@ -19,6 +19,9 @@ import FieldRow from '../../components/FieldRow';
 import { ChevronRightIcon, TagIcon, WalletIcon } from '../../components/compactIcons';
 import { toDatetimePreset as toDatetimeLocal } from '../../lib/dateUtils';
 import Button from '../../components/Button';
+import Field from '../../components/Field';
+import ReturnBadge from '../../components/ReturnBadge';
+import { inputClass } from '../../components/fieldClass';
 
 // ── Inlined icons ──────────────────────────────────────────────────
 function CalcIcon()       { return <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><rect x="4" y="2" width="16" height="20" rx="2"/><path d="M8 6h8M8 10h8M8 14h4M8 18h2"/></svg>; }
@@ -105,6 +108,10 @@ export default function TransactionForm() {
   const [saving,     setSaving]     = useState(false);
   const [deleting,   setDeleting]   = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
+  const [savedTx,    setSavedTx]    = useState<Transaction | null>(null);
+  const [returning,  setReturning]  = useState(false);
+  const [returnOpen, setReturnOpen] = useState(false);
+  const [returnDate, setReturnDate] = useState('');
   const [error,      setError]      = useState<string | null>(null);
   // Status line: where the last entry was saved in continue mode, or why the type changed.
   const [notice,     setNotice]     = useState<string | null>(null);
@@ -131,6 +138,7 @@ export default function TransactionForm() {
         if (id) {
           const tx = await apiFetch<Transaction>(`/transactions/${id}`);
           if (cancelled) return;
+          setSavedTx(tx);
           setType(tx.type); setDate(toDatetimeLocal(tx.date));
           setAccountId(tx.account_id); setTransferTo(tx.transfer_to ?? '');
           setCategoryId(tx.category_id ?? ''); setAmount(tx.amount);
@@ -254,7 +262,12 @@ export default function TransactionForm() {
   const sourceAccount = accounts.find((account) => account.id === accountId) ?? null;
   const transferLike = transferTo !== '';
   const displayType: TransactionType = transferLike ? 'transfer' : type;
-  const categoryLocked  = isEdit && (transferLike || parentTxId !== null);
+  const returnOfId      = savedTx?.return_of_transaction_id ?? null;
+  const returnedById    = savedTx?.returned_by_transaction_id ?? null;
+  const returnLocked    = returnOfId !== null || returnedById !== null;
+  const canReturn       = savedTx !== null && !returnLocked && parentTxId === null && user?.role !== 'reimbursement';
+  const busy            = saving || deleting || returning;
+  const categoryLocked  = isEdit && (transferLike || parentTxId !== null || returnLocked);
   const showTransferTo  = displayType === 'transfer';
   const showFee         = displayType === 'transfer' && (!isEdit || fee !== null);
   const categoryItems   = categories.filter((c) => c.type === type);
@@ -313,7 +326,7 @@ export default function TransactionForm() {
       if (isEdit) {
         const body: Record<string, unknown> = { date: fromDatetimeLocal(date), amount, note, merchant: merchant || null };
         if (!categoryLocked) body.category_id = categoryId;
-        if (displayType !== 'transfer' && type === 'expense') {
+        if (displayType !== 'transfer' && type === 'expense' && returnOfId === null) {
           body.tracked_item_id = trackedItemId || null;
           if (trackedItemId) {
             body.refill_quantity = Number(refillQuantity);
@@ -375,6 +388,49 @@ export default function TransactionForm() {
     }
   }
 
+  // The form stays mounted when only the id changes, so hide the old row while the linked one loads.
+  function openLinked(linkedId: string | null) {
+    setLoading(true);
+    navigate(`/transactions/${linkedId}/edit`);
+  }
+
+  function openReturn() {
+    if (!savedTx) return;
+    // A future instalment cannot be returned before it happens.
+    setReturnDate(toDatetimeLocal(Math.max(savedTx.date, Math.floor(Date.now() / 1000))));
+    setError(null);
+    setReturnOpen(true);
+  }
+
+  async function handleReturn(e: FormEvent) {
+    e.preventDefault();
+    if (!id) return;
+
+    setReturning(true);
+    try {
+      await apiFetch(`/transactions/${id}/return`, {
+        method: 'POST',
+        body: JSON.stringify({ date: fromDatetimeLocal(returnDate) }),
+      });
+      navigate('/transactions');
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'Gagal menyimpan retur');
+      setReturnOpen(false);
+      setReturning(false);
+    }
+  }
+
+  function returnSummary(tx: Transaction): string {
+    const total = fmt.format(tx.amount);
+    if (tx.transfer_to !== null) {
+      const feeText = tx.fee ? `, termasuk biaya ${fmt.format(tx.fee)}` : '';
+      return `${total} dikembalikan dari ${accountName(tx.transfer_to)} ke ${accountName(tx.account_id)}${feeText}.`;
+    }
+    return tx.type === 'income'
+      ? `${total} ditarik lagi dari ${accountName(tx.account_id)}.`
+      : `${total} dikembalikan ke ${accountName(tx.account_id)}.`;
+  }
+
   if (loading) return <p className="p-10 text-center text-muted">Memuat…</p>;
 
   return (
@@ -413,8 +469,26 @@ export default function TransactionForm() {
               ))}
             </div>
           ) : (
-            <div className="rounded-xl border border-line bg-surface-2 px-3.5 py-3 text-sm font-semibold text-muted">
-              Jenis: <span className="font-bold text-ink">{TYPE_LABEL[displayType]}</span>
+            <div className="flex min-h-12 items-center justify-between gap-3 rounded-xl border border-line bg-surface-2 px-3.5 py-2 text-sm font-semibold text-muted">
+              <span>Jenis: <span className="font-bold text-ink">{TYPE_LABEL[displayType]}</span></span>
+              {savedTx && <ReturnBadge transaction={savedTx} />}
+            </div>
+          )}
+
+          {returnLocked && (
+            <div className="flex flex-col items-start gap-2 rounded-xl border border-line bg-surface px-3.5 py-3">
+              <p className="text-sm text-muted">
+                {returnOfId
+                  ? 'Ini retur dari transaksi lain. Jumlah dan kategorinya mengikuti transaksi asli.'
+                  : 'Transaksi ini sudah diretur. Hapus returnya dulu untuk mengubah jumlah atau kategori.'}
+              </p>
+              <button
+                type="button"
+                onClick={() => openLinked(returnOfId ?? returnedById)}
+                className="min-h-11 cursor-pointer text-sm font-bold text-accent hover:underline"
+              >
+                {returnOfId ? 'Lihat transaksi asli' : 'Lihat retur'}
+              </button>
             </div>
           )}
 
@@ -495,7 +569,7 @@ export default function TransactionForm() {
             <FieldRow icon={<WalletIcon />} label="Dibayar oleh">
               <button
                 type="button"
-                onClick={() => navigate(`/transactions/${paymentTransactionId}/edit`)}
+                onClick={() => openLinked(paymentTransactionId)}
                 style={{
                   padding: 0,
                   border: 'none',
@@ -513,11 +587,11 @@ export default function TransactionForm() {
           )}
 
           {/* ── Amount hero ──────────────────────────────────────── */}
-          <button type="button" onClick={() => setActiveCalculator('amount')} style={{
-            background: 'var(--surface)', border: `1.5px solid ${hasAmount ? 'var(--accent)' : 'var(--line)'}`,
-            borderRadius: 16, padding: '15px 17px', cursor: 'pointer',
+          <button type="button" disabled={returnLocked} onClick={() => setActiveCalculator('amount')} style={{
+            background: 'var(--surface)', border: `1.5px solid ${hasAmount && !returnLocked ? 'var(--accent)' : 'var(--line)'}`,
+            borderRadius: 16, padding: '15px 17px', cursor: returnLocked ? 'default' : 'pointer',
             display: 'flex', alignItems: 'center', justifyContent: 'space-between',
-            boxShadow: hasAmount ? '0 4px 16px -6px var(--accent)' : 'none',
+            boxShadow: hasAmount && !returnLocked ? '0 4px 16px -6px var(--accent)' : 'none',
             transition: 'all .15s',
           }}>
             <div style={{ display: 'flex', alignItems: 'baseline', gap: 5 }}>
@@ -529,7 +603,7 @@ export default function TransactionForm() {
                 {hasAmount ? new Intl.NumberFormat('id-ID').format(amount) : '0'}
               </span>
             </div>
-            <span style={{ color: 'var(--muted)' }}><CalcIcon /></span>
+            {!returnLocked && <span style={{ color: 'var(--muted)' }}><CalcIcon /></span>}
           </button>
 
           {/* ── Use full balance (transfer) ────────────────────────── */}
@@ -651,7 +725,7 @@ export default function TransactionForm() {
             </div>
           </FieldRow>
 
-          {displayType === 'expense' && (
+          {displayType === 'expense' && returnOfId === null && (
             <>
               <FieldRow icon={<TagIcon />} label="Barang pantau">
                 <StyledSelect
@@ -792,16 +866,22 @@ export default function TransactionForm() {
 
           {/* ── Save / Cancel ─────────────────────────────────────── */}
           <div className="flex flex-col gap-3 pt-1 sm:flex-row-reverse">
-            <Button type="submit" block disabled={saving || deleting}>
+            <Button type="submit" block disabled={busy}>
               {saving ? 'Menyimpan…' : isEdit ? 'Simpan perubahan' : continueMode ? 'Lanjut' : 'Tambah transaksi'}
             </Button>
-            <Button variant="secondary" block disabled={saving || deleting} onClick={() => navigate('/transactions')}>
+            <Button variant="secondary" block disabled={busy} onClick={() => navigate('/transactions')}>
               Batal
             </Button>
           </div>
 
+          {canReturn && (
+            <Button variant="secondary" block disabled={busy} onClick={openReturn}>
+              Retur transaksi
+            </Button>
+          )}
+
           {isEdit && (
-            <Button variant="danger" block disabled={saving || deleting} onClick={() => setDeleteOpen(true)}>
+            <Button variant="danger" block disabled={busy} onClick={() => setDeleteOpen(true)}>
               {deleting ? 'Menghapus…' : 'Hapus transaksi'}
             </Button>
           )}
@@ -840,6 +920,51 @@ export default function TransactionForm() {
           onClose={() => setActiveCalculator(null)} />
       )}
 
+      {returnOpen && savedTx && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Retur transaksi"
+          className="fixed inset-0 z-30 flex items-center justify-center bg-ink/30 p-4"
+          onClick={() => { if (!returning) setReturnOpen(false); }}
+          onKeyDown={(e) => { if (e.key === 'Escape' && !returning) setReturnOpen(false); }}
+        >
+          <form
+            onSubmit={handleReturn}
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-md rounded-3xl border border-line bg-surface p-5 shadow-[var(--shadow-card)]"
+          >
+            <h2 className="text-lg font-extrabold text-ink">Retur transaksi</h2>
+            <p className="mt-2 text-sm text-muted">
+              {returnSummary(savedTx)} Transaksi aslinya tetap ada di riwayat.
+            </p>
+
+            <div className="mt-4">
+              <Field label="Tanggal retur" htmlFor="return-date" hint="Retur mengurangi total di bulan tanggal ini.">
+                <input
+                  id="return-date"
+                  type="datetime-local"
+                  value={returnDate}
+                  onChange={(e) => setReturnDate(e.target.value)}
+                  required
+                  autoFocus
+                  className={inputClass}
+                />
+              </Field>
+            </div>
+
+            <div className="mt-5 flex flex-col gap-3 sm:flex-row-reverse">
+              <Button type="submit" block disabled={returning}>
+                {returning ? 'Menyimpan…' : 'Retur'}
+              </Button>
+              <Button variant="secondary" block disabled={returning} onClick={() => setReturnOpen(false)}>
+                Batal
+              </Button>
+            </div>
+          </form>
+        </div>
+      )}
+
       {deleteOpen && (
         <div
           role="dialog"
@@ -871,6 +996,8 @@ export default function TransactionForm() {
             </h2>
             <p style={{ margin: '10px 0 0', fontSize: 13, lineHeight: 1.5, color: 'var(--muted)' }}>
               Transaksi ini akan dihapus dari catatan aktif, dan saldo akun serta ringkasan bulanan diperbarui otomatis.
+              {returnedById && ' Returnya ikut terhapus.'}
+              {returnOfId && ' Transaksi aslinya berlaku lagi.'}
             </p>
             <p style={{ margin: '10px 0 0', fontSize: 13, lineHeight: 1.5, color: 'var(--muted)' }}>
               Tindakan ini hanya bisa dipulihkan lewat database, tidak dari aplikasi.

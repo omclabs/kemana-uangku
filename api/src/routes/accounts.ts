@@ -239,7 +239,17 @@ app.post('/:id/payments', async (c) => {
 
   const paymentAmount = transactions.reduce((sum, transaction) => sum + transaction.amount, 0);
   if (paymentAmount === 0) {
-    return c.json({ error: 'selected transactions total must not be zero' }, 400);
+    // Purchases and their returns cancel out: settle them without moving money.
+    await c.env.DB.prepare(
+      `UPDATE transactions
+       SET paid_status = 'paid',
+           updated_by = ?,
+           updated_at = unixepoch()
+       WHERE id IN (${placeholders})`
+    )
+      .bind(actor?.id ?? null, ...uniqueIds)
+      .run();
+    return c.json({ payment: null, settled_transaction_ids: uniqueIds, total_amount: 0 }, 201);
   }
 
   const paymentId = crypto.randomUUID();

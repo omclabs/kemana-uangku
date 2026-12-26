@@ -5,7 +5,8 @@ import TileLookup from '../../components/TileLookup';
 import AccountBadge from '../../components/AccountBadge';
 import { accountGroup } from '../../lib/accountGroups';
 import { ApiError, apiFetch } from '../../lib/api';
-import { statFmt } from '../../lib/format';
+import { totalFmt } from '../../lib/format';
+import ReturnBadge from '../../components/ReturnBadge';
 import { ChevronLeftIcon, ChevronRightIcon, WalletIcon } from '../../components/compactIcons';
 import PageHeader from '../../components/PageHeader';
 import type { Account, Category, Transaction } from '../../lib/types';
@@ -161,7 +162,7 @@ export default function AccountPayment() {
     setError(null);
     setSuccess(null);
     try {
-      const response = await apiFetch<{ payment: Transaction; total_amount: number }> (`/accounts/${id}/payments`, {
+      const response = await apiFetch<{ payment: Transaction | null; total_amount: number }> (`/accounts/${id}/payments`, {
         method: 'POST',
         body: JSON.stringify({
           payment_account_id: paymentAccountId,
@@ -170,7 +171,7 @@ export default function AccountPayment() {
         }),
       });
       setSelectedIds([]);
-      setSuccess(`Pembayaran tersimpan: Rp ${statFmt(response.total_amount)}`);
+      setSuccess(`Pembayaran tersimpan: Rp ${totalFmt(response.total_amount)}`);
       setLoading(true);
       setRefreshKey((current) => current + 1);
     } catch (nextError) {
@@ -240,7 +241,7 @@ export default function AccountPayment() {
               <div className="flex shrink-0 items-center gap-3">
                 <div className="text-right">
                   <p className="text-xs font-medium text-muted">{section.items.length} transaksi</p>
-                  <p className="mt-0.5 text-sm font-extrabold tabular-nums text-expense">Rp {statFmt(section.subtotal)}</p>
+                  <p className="mt-0.5 text-sm font-extrabold tabular-nums text-expense">Rp {totalFmt(section.subtotal)}</p>
                 </div>
                 {section.items.length > 0 && (
                   <button
@@ -278,15 +279,18 @@ export default function AccountPayment() {
                         <span className="block truncate text-sm font-bold text-ink">
                           {transaction.note || categoryLabel || 'Transaksi kartu kredit'}
                         </span>
-                        <span className="mt-0.5 block text-xs font-medium text-muted">
-                          {categoryLabel ? `${categoryLabel} · ` : ''}{fmtMDY(new Date(transaction.date * 1000))}
+                        <span className="mt-0.5 flex items-center gap-2">
+                          <ReturnBadge transaction={transaction} />
+                          <span className="min-w-0 text-xs font-medium text-muted">
+                            {categoryLabel ? `${categoryLabel} · ` : ''}{fmtMDY(new Date(transaction.date * 1000))}
+                          </span>
                         </span>
                         {transaction.payment_transaction_id && (
                           <span className="mt-1 block text-xs font-bold text-accent">Dibayar oleh {transaction.payment_transaction_id}</span>
                         )}
                       </span>
-                      <span className="shrink-0 text-right text-sm font-extrabold tabular-nums text-expense">
-                        Rp {statFmt(transaction.amount)}
+                      <span className={`shrink-0 text-right text-sm font-extrabold tabular-nums ${transaction.amount < 0 ? 'text-income' : 'text-expense'}`}>
+                        Rp {totalFmt(transaction.amount)}
                       </span>
                       <span className="mt-0.5 flex shrink-0"><Check state={checked ? 'all' : 'none'} /></span>
                     </button>
@@ -309,7 +313,7 @@ export default function AccountPayment() {
         <div className="sticky bottom-0 z-10 flex items-center justify-between gap-3 rounded-[var(--radius-card)] border border-line bg-surface p-3 pl-4 shadow-[var(--shadow-card)]">
           <dl className="min-w-0">
             <dt className="text-xs font-medium text-muted">{selectedIds.length} transaksi dipilih</dt>
-            <dd className="truncate text-base font-extrabold tabular-nums text-expense">Rp {statFmt(selectedTotal)}</dd>
+            <dd className="truncate text-base font-extrabold tabular-nums text-expense">Rp {totalFmt(selectedTotal)}</dd>
           </dl>
           <Button disabled={saving} onClick={handleSubmit} className="shrink-0">
             {saving ? 'Menyimpan…' : 'Bayar'}

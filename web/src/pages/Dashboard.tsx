@@ -4,7 +4,7 @@ import PageContainer from '../components/PageContainer';
 import { ApiError, apiFetch, getUser } from '../lib/api';
 import CategoryBadge from '../components/CategoryBadge';
 import { ChevronLeftIcon, ChevronRightIcon, EyeIcon } from '../components/compactIcons';
-import { maskAmount, trimCompactDecimals } from '../lib/format';
+import { isInflow, maskAmount, trimCompactDecimals } from '../lib/format';
 import { useTheme } from '../lib/theme';
 import { useAmountVisibility } from '../lib/amountVisibility';
 import { buildHeadline, monthKeyOf, pctChange, previousMonthKey, summarizeMonth } from '../lib/monthSummary';
@@ -190,32 +190,36 @@ export default function Dashboard() {
 
   const donutSource = categoryTab === 'income' ? incomeByCategory : expenseByCategory;
   const donutOwnTotal = [...donutSource.values()].reduce((sum, amount) => sum + amount, 0);
+  // A category can net to zero or below after a return. The ring only draws
+  // positive shares, so they are measured against at least their own sum.
+  const donutEntries = [...donutSource.entries()].filter(([, amount]) => amount > 0);
   const donutTotal = user?.role === 'reimbursement'
     ? donutOwnTotal
     : (categoryTab === 'income' ? income : expense);
+  const donutBase = Math.max(donutTotal, donutEntries.reduce((sum, [, amount]) => sum + amount, 0));
   const donutTitle = categoryTab === 'income' ? 'Incoming' : 'Spending';
   const DONUT_TOP_N = DONUT_COLORS.length - 1;
-  const sortedDonutEntries = [...donutSource.entries()].sort(([, left], [, right]) => right - left);
+  const sortedDonutEntries = donutEntries.sort(([, left], [, right]) => right - left);
   const topDonutEntries = sortedDonutEntries.slice(0, DONUT_TOP_N);
   const otherDonutTotal = sortedDonutEntries.slice(DONUT_TOP_N).reduce((sum, [, amount]) => sum + amount, 0);
   const donutCategories = [
     ...topDonutEntries.map(([name, amount], index) => ({
       name,
       amount,
-      pct: donutTotal > 0 ? (amount / donutTotal) * 100 : 0,
+      pct: (amount / donutBase) * 100,
       color: DONUT_COLORS[index],
     })),
     ...(otherDonutTotal > 0 ? [{
       name: 'Lainnya',
       amount: otherDonutTotal,
-      pct: donutTotal > 0 ? (otherDonutTotal / donutTotal) * 100 : 0,
+      pct: (otherDonutTotal / donutBase) * 100,
       color: DONUT_COLORS[DONUT_COLORS.length - 1],
     }] : []),
   ];
   const totalBudget = budgetMonth?.total_budget ?? categories
     .filter((category) => category.type === 'expense' && category.is_active === 1)
     .reduce((sum, category) => sum + category.budget_monthly, 0);
-  const budgetUsagePct = totalBudget > 0 ? Math.min((expense / totalBudget) * 100, 100) : 0;
+  const budgetUsagePct = totalBudget > 0 ? Math.min(Math.max((expense / totalBudget) * 100, 0), 100) : 0;
   const budgetDelta = totalBudget - expense;
   const categorySummaries = categoryTransactions
     .reduce<Array<{ key: string; id: string | null; name: string; total: number; type: 'income' | 'expense' }>>((groups, transaction) => {
@@ -421,8 +425,8 @@ export default function Dashboard() {
 
           <section aria-label="Ringkasan bulan ini" className="grid grid-cols-1 gap-3 sm:grid-cols-3 lg:col-span-5 lg:grid-cols-1">
             {[
-              { label: 'Pemasukan', value: income, color: 'text-income', soft: 'bg-income-soft', sign: '+', path: 'M12 19V5M12 5l-7 7M12 5l7 7' },
-              { label: 'Pengeluaran', value: expense, color: 'text-expense', soft: 'bg-expense-soft', sign: '−', path: 'M12 5v14M12 19l-7-7M12 19l7-7' },
+              { label: 'Pemasukan', value: income, color: 'text-income', soft: 'bg-income-soft', sign: isInflow(true, income) ? '+' : '−', path: 'M12 19V5M12 5l-7 7M12 5l7 7' },
+              { label: 'Pengeluaran', value: expense, color: 'text-expense', soft: 'bg-expense-soft', sign: isInflow(false, expense) ? '+' : '−', path: 'M12 5v14M12 19l-7-7M12 19l7-7' },
               { label: 'Selisih', value: monthNet, color: monthNet >= 0 ? 'text-income' : 'text-expense', soft: 'bg-surface-2', sign: monthNet >= 0 ? '+' : '−', path: 'M5 12h14' },
             ].map((t) => (
               <div key={t.label} className={`${cardClass} flex min-w-0 flex-row items-center gap-4 p-4 sm:flex-col sm:items-start sm:justify-between sm:gap-2 lg:flex-row lg:items-center lg:gap-4`}>
@@ -485,12 +489,12 @@ export default function Dashboard() {
                         aria-label="Anggaran terpakai"
                         aria-valuemin={0}
                         aria-valuemax={100}
-                        aria-valuenow={Math.min(Math.round(lastBudgetUsedPct), 100)}
+                        aria-valuenow={Math.min(Math.max(Math.round(lastBudgetUsedPct), 0), 100)}
                         className="mt-1.5 h-2.5 overflow-hidden rounded-full bg-surface-2"
                       >
                         <div
                           className={`h-full rounded-full ${lastBudgetUsedPct > 100 ? 'bg-expense' : 'bg-accent'}`}
-                          style={{ width: `${Math.min(lastBudgetUsedPct, 100)}%` }}
+                          style={{ width: `${Math.min(Math.max(lastBudgetUsedPct, 0), 100)}%` }}
                         />
                       </div>
                     </div>
@@ -666,7 +670,7 @@ export default function Dashboard() {
                   const barColor = hasBudget
                     ? (overBudget ? 'var(--expense)' : 'var(--income)')
                     : group.type === 'income' ? 'var(--income)' : 'var(--expense)';
-                  const barPct = hasBudget ? Math.min((group.total / categoryBudget) * 100, 100) : 0;
+                  const barPct = hasBudget ? Math.min(Math.max((group.total / categoryBudget) * 100, 0), 100) : 0;
                   const body = (
                     <>
                       <div className="flex items-center gap-3">
@@ -678,7 +682,7 @@ export default function Dashboard() {
                           )}
                         </div>
                         <span className="shrink-0 text-sm font-extrabold tabular-nums" style={{ color: barColor }}>
-                          {group.type === 'income' ? '+' : '−'}{idr.format(group.total)}
+                          {isInflow(group.type === 'income', group.total) ? '+' : '−'}{idr.format(Math.abs(group.total))}
                         </span>
                         {clickable && <span className="flex shrink-0 text-muted"><ChevronRightIcon size={14} /></span>}
                       </div>

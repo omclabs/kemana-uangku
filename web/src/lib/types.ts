@@ -185,6 +185,10 @@ export interface Transaction {
   installment_total: number | null;
   parent_transaction_id: string | null;
   payment_transaction_id: string | null;
+  /** Set on a return: the transaction it reverses. */
+  return_of_transaction_id: string | null;
+  /** Set on a transaction that has an active return. */
+  returned_by_transaction_id?: string | null;
   tracked_item_id?: string | null;
   refill_quantity?: number | null;
   remaining_qty_before_refill?: number | null;

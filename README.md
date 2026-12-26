@@ -8,6 +8,7 @@ Personal finance tracker — Cloudflare Worker API on D1 (SQLite), built with Ho
 - **Balance check** — admin-only "Periksa saldo" page (`GET /accounts/reconcile`) compares each stored balance with the sum of its transactions and lists any difference.
 - **Categories** — income/expense, one level of parent/child grouping, collapsible tree UI, per-category transaction drilldown with month navigation and spend chart. Each category has an optional icon (picked, or chosen automatically from the name).
 - **Transactions** — income/expense/transfer ledger, recurring & installment generation, transfer fees, credit-card transfer reclassification, CSV receipt/statement import, CSV bulk-import (amount + description, single account/date per batch, file-hash idempotency), import history ("Riwayat impor") with removal of a file and optionally its transactions, and multi-select bulk change of category or account.
+- **Returns** — "Retur transaksi" cancels a whole transaction by adding a mirrored negative row (transfer fees included) on a chosen date. The original stays in history; deleting the return undoes it, and deleting the original deletes its return.
 - **Credit card payments** — batch-settle charges from a funding account, statement-window guarded.
 - **Budgets** — per-category, per-month targets with a template fallback, rollover to previous month's actual spend when unsaved, and a per-category year view for bulk editing/seeding all 12 months at once.
 - **Monthly balances** — cached income/expense/running-balance summary per month.

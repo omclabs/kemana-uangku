@@ -96,7 +96,7 @@ async function buildBudgetMonthResponse(db: D1Database, month: string) {
     const savedAmount = savedByCategory.get(category.id) ?? 0;
     const effectiveAmount = isSaved && savedAmount > 0
       ? savedAmount
-      : previousSpendByCategory.get(category.id) ?? 0;
+      : Math.max(previousSpendByCategory.get(category.id) ?? 0, 0);
 
     return {
       category_id: category.id,

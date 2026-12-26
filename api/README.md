@@ -73,6 +73,7 @@ Changing a password (`POST /users/:id/change-password`) invalidates every sessio
 | GET / POST / PUT / DELETE | `/users`, `/users/:id` | admin |
 | POST | `/users/:id/change-password` | self or admin |
 | GET / POST / PUT / DELETE | `/transactions`, `/transactions/:id` | any (reimbursement scoped) |
+| POST | `/transactions/:id/return` | admin, user |
 | POST | `/transactions/import-receipt/parse`, `/commit` | admin, user |
 | POST | `/transactions/import-csv/parse`, `/commit` | admin, user |
 | GET | `/tracked-items`, `/tracked-items/:id`, `/tracked-items/:id/refills` | any authenticated user |
@@ -100,6 +101,7 @@ Applied in filename order via `wrangler d1 migrations apply`. **Note:** `0006_al
 | `0010_credit_card_payment_links.sql` | `transactions.payment_transaction_id` |
 | `0011_reimbursement_access.sql` | `reimbursement` role, `user_account_access` grant table |
 | `0012_tracked_items.sql` | `tracked_items`, `tracked_item_refills` tables |
+| `0019_transaction_returns.sql` | `transactions.return_of_transaction_id`, one active return per transaction |
 
 ## Testing
 

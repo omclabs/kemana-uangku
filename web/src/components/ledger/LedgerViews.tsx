@@ -1,12 +1,13 @@
-import { statFmt, signedFmt, cellFmt } from '../../lib/format';
+import { signedFmt, cellFmt, totalFmt } from '../../lib/format';
 import { trimCompactDecimals } from '../../lib/format';
 import { WEEKDAYS } from '../../lib/dateUtils';
 
 function chartLabel(value: number): string {
   const abs = Math.abs(value);
-  if (abs >= 1_000_000) return `${trimCompactDecimals(abs / 1_000_000, 1)} jt`;
-  if (abs >= 1_000) return `${Math.round(abs / 1_000)} rb`;
-  return String(Math.round(abs));
+  const minus = Math.round(value) < 0 ? '-' : '';
+  if (abs >= 1_000_000) return `${minus}${trimCompactDecimals(abs / 1_000_000, 1)} jt`;
+  if (abs >= 1_000) return `${minus}${Math.round(abs / 1_000)} rb`;
+  return `${minus}${Math.round(abs)}`;
 }
 
 export interface MonthStat {
@@ -142,8 +143,8 @@ export function BarChart({ stats }: { stats: MonthStat[] }) {
 
 function SummaryRow({ income, expense, total }: { income: number; expense: number; total: number }) {
   const items = [
-    { label: 'Masuk', value: statFmt(income), cls: 'text-income' },
-    { label: 'Keluar', value: statFmt(expense), cls: 'text-expense' },
+    { label: 'Masuk', value: totalFmt(income), cls: 'text-income' },
+    { label: 'Keluar', value: totalFmt(expense), cls: 'text-expense' },
     { label: 'Selisih', value: total === 0 ? '0' : signedFmt(total).replace('Rp ', ''), cls: total >= 0 ? 'text-income' : 'text-expense' },
   ];
   return (
@@ -191,9 +192,9 @@ export function CalendarView({ cells, summary }: { cells: DayCell[]; summary: { 
                 ) : (
                   <span className={`block text-xs ${cell.inMonth ? 'font-bold' : 'font-medium'} ${cellIndex === 6 ? 'text-accent' : cell.inMonth ? 'text-ink' : 'text-muted'}`}>{cell.day}</span>
                 )}
-                {cell.deposit > 0 && <p className="mt-0.5 text-right text-[10px] font-bold leading-tight tabular-nums text-income">{cellFmt(cell.deposit)}</p>}
-                {cell.withdrawal > 0 && <p className="text-right text-[10px] font-bold leading-tight tabular-nums text-expense">{cellFmt(cell.withdrawal)}</p>}
-                {cell.deposit > 0 && cell.withdrawal > 0 && (
+                {cell.deposit !== 0 && <p className="mt-0.5 text-right text-[10px] font-bold leading-tight tabular-nums text-income">{cellFmt(cell.deposit)}</p>}
+                {cell.withdrawal !== 0 && <p className="text-right text-[10px] font-bold leading-tight tabular-nums text-expense">{cellFmt(cell.withdrawal)}</p>}
+                {cell.deposit !== 0 && cell.withdrawal !== 0 && (
                   <p className="text-right text-[10px] leading-tight tabular-nums text-muted">{signedFmt(net).replace('Rp ', '')}</p>
                 )}
               </div>
@@ -219,9 +220,9 @@ export function MonthlyView({ months, expandedMonth }: { months: YearMonth[]; ex
           <p className={`text-sm text-ink ${expanded ? 'font-extrabold' : 'font-bold'}`}>{month.label}</p>
           {expanded && <p className="text-xs font-medium text-muted">{month.range}</p>}
         </div>
-        <p className={`w-28 text-right text-xs font-bold tabular-nums ${month.deposit > 0 ? 'text-income' : 'text-muted'}`}>Rp {statFmt(month.deposit)}</p>
+        <p className={`w-28 text-right text-xs font-bold tabular-nums ${month.deposit > 0 ? 'text-income' : 'text-muted'}`}>Rp {totalFmt(month.deposit)}</p>
         <div className="w-28 text-right">
-          <p className={`text-xs font-bold tabular-nums ${month.withdrawal > 0 ? 'text-expense' : 'text-muted'}`}>Rp {statFmt(month.withdrawal)}</p>
+          <p className={`text-xs font-bold tabular-nums ${month.withdrawal > 0 ? 'text-expense' : 'text-muted'}`}>Rp {totalFmt(month.withdrawal)}</p>
           <p className={`text-xs font-semibold tabular-nums ${net > 0 ? 'text-income' : 'text-muted'}`}>{signedFmt(net)}</p>
         </div>
       </div>
@@ -251,9 +252,9 @@ export function MonthlyView({ months, expandedMonth }: { months: YearMonth[]; ex
               return (
                 <div key={week.key} className={`flex items-center gap-3 border-b border-line py-2.5 pl-7 pr-4 ${current ? 'bg-expense-soft' : ''}`}>
                   <p className={`min-w-0 flex-1 whitespace-nowrap text-xs ${current ? 'font-bold text-ink' : 'font-semibold text-muted'}`}>{week.label}</p>
-                  <p className={`w-28 text-right text-xs font-bold tabular-nums ${week.deposit > 0 ? 'text-income' : 'text-muted'}`}>Rp {statFmt(week.deposit)}</p>
+                  <p className={`w-28 text-right text-xs font-bold tabular-nums ${week.deposit > 0 ? 'text-income' : 'text-muted'}`}>Rp {totalFmt(week.deposit)}</p>
                   <div className="w-28 text-right">
-                    <p className={`text-xs font-bold tabular-nums ${week.withdrawal > 0 ? 'text-expense' : 'text-ink'}`}>Rp {statFmt(week.withdrawal)}</p>
+                    <p className={`text-xs font-bold tabular-nums ${week.withdrawal > 0 ? 'text-expense' : 'text-ink'}`}>Rp {totalFmt(week.withdrawal)}</p>
                     <p className="text-xs font-semibold tabular-nums text-muted">{signedFmt(net)}</p>
                   </div>
                 </div>

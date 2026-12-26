@@ -56,16 +56,18 @@ export function summarizeMonth(
   for (const t of expenseTx) {
     byCategory.set(t.category_id, (byCategory.get(t.category_id) ?? 0) + t.amount);
   }
-  const expenseSum = expenseTx.reduce((s, t) => s + t.amount, 0);
-  const topCategories = [...byCategory.entries()]
-    .map(([id, total]) => ({ id, total, pct: expenseSum > 0 ? (total / expenseSum) * 100 : 0 }))
+  // Shares are measured against the categories that still cost money, so a
+  // category that nets below zero after a return cannot push another past 100%.
+  const spending = [...byCategory.entries()].filter(([, total]) => total > 0);
+  const spendingSum = spending.reduce((s, [, total]) => s + total, 0);
+  const topCategories = spending
+    .map(([id, total]) => ({ id, total, pct: (total / spendingSum) * 100 }))
     .sort((a, b) => b.total - a.total)
     .slice(0, 3);
 
-  const biggest = expenseTx.reduce<Transaction | null>(
-    (max, t) => (max === null || t.amount > max.amount ? t : max),
-    null,
-  );
+  const biggest = expenseTx
+    .filter((t) => t.amount > 0 && !t.returned_by_transaction_id)
+    .reduce<Transaction | null>((max, t) => (max === null || t.amount > max.amount ? t : max), null);
 
   return { key, income, expense, net: income - expense, txCount: counted.length, topCategories, biggest };
 }

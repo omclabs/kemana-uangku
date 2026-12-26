@@ -116,6 +116,10 @@ export const transactionCreate = z
     path: ['recurring', 'total'],
   });
 
+export const transactionReturn = z.object({
+  date: z.number().int(),
+});
+
 export const transactionUpdate = z.object({
   date: z.number().int().optional(),
   account_id: z.string().min(1).optional(),
@@ -212,6 +216,7 @@ export type UserUpdate = z.infer<typeof userUpdate>;
 export type AuthLogin = z.infer<typeof authLogin>;
 export type ChangePassword = z.infer<typeof changePassword>;
 export type TransactionCreate = z.infer<typeof transactionCreate>;
+export type TransactionReturn = z.infer<typeof transactionReturn>;
 export type TransactionUpdate = z.infer<typeof transactionUpdate>;
 export type TrackedItemCreate = z.infer<typeof trackedItemCreate>;
 export type TrackedItemUpdate = z.infer<typeof trackedItemUpdate>;

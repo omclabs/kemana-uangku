@@ -80,6 +80,10 @@ export async function rebuildTrackedItemForecast(
      LEFT JOIN transactions t ON t.id = r.transaction_id
      WHERE r.tracked_item_id = ?
        AND (r.transaction_id IS NULL OR t.is_active = 1)
+       AND NOT EXISTS (
+         SELECT 1 FROM transactions rt
+         WHERE rt.return_of_transaction_id = r.transaction_id AND rt.is_active = 1
+       )
      ORDER BY r.date ASC, r.created_at ASC`
   )
     .bind(trackedItemId)

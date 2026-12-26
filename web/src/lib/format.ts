@@ -2,6 +2,17 @@ export function statFmt(value: number): string {
   return new Intl.NumberFormat('id-ID').format(Math.round(Math.abs(value)));
 }
 
+// Like statFmt, but keeps the minus. For income and expense totals, which go
+// below zero when returns outweigh the other transactions in the period.
+export function totalFmt(value: number): string {
+  return `${Math.round(value) < 0 ? '-' : ''}${statFmt(value)}`;
+}
+
+// A negative amount (a return or a voucher) moves money the opposite way of its type.
+export function isInflow(incoming: boolean, amount: number): boolean {
+  return amount < 0 ? !incoming : incoming;
+}
+
 export function signedFmt(value: number): string {
   const sign = value > 0 ? '+' : value < 0 ? '-' : '';
   return `${sign}Rp ${statFmt(value)}`;
@@ -9,8 +20,8 @@ export function signedFmt(value: number): string {
 
 export function cellFmt(value: number): string {
   const abs = Math.abs(value);
-  if (abs >= 1_000_000) return `${(abs / 1_000_000).toFixed(2).replace('.', ',')}jt`;
-  return statFmt(value);
+  if (abs >= 1_000_000) return `${value < 0 ? '-' : ''}${(abs / 1_000_000).toFixed(2).replace('.', ',')}jt`;
+  return totalFmt(value);
 }
 
 export function trimCompactDecimals(value: number, digits: number): string {

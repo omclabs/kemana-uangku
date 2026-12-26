@@ -2,16 +2,18 @@ import { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import CategoryBadge from '../../components/CategoryBadge';
 import { ApiError, apiFetch } from '../../lib/api';
-import { statFmt, trimCompactDecimals, truncateNote } from '../../lib/format';
+import { isInflow, statFmt, totalFmt, trimCompactDecimals, truncateNote } from '../../lib/format';
+import ReturnBadge from '../../components/ReturnBadge';
 import PageContainer from '../../components/PageContainer';
 import { ChevronLeftIcon, ChevronRightIcon } from '../../components/compactIcons';
 import type { Account, Category, Transaction } from '../../lib/types';
 
 function chartLabel(value: number): string {
   const abs = Math.abs(value);
-  if (abs >= 1_000_000) return `${trimCompactDecimals(abs / 1_000_000, 1)} jt`;
-  if (abs >= 1_000) return `${Math.round(abs / 1_000)} rb`;
-  return String(Math.round(abs));
+  const minus = Math.round(value) < 0 ? '-' : '';
+  if (abs >= 1_000_000) return `${minus}${trimCompactDecimals(abs / 1_000_000, 1)} jt`;
+  if (abs >= 1_000) return `${minus}${Math.round(abs / 1_000)} rb`;
+  return `${minus}${Math.round(abs)}`;
 }
 
 interface MonthStat {
@@ -254,7 +256,9 @@ export default function CategoryTransactions() {
     );
   }
 
-  const sign = category.type === 'income' ? '+' : '−';
+  const flow = (amount: number) => (isInflow(category.type === 'income', amount)
+    ? { sign: '+', cls: 'text-income' }
+    : { sign: '−', cls: 'text-expense' });
   const stepBtn =
     'flex h-9 w-9 cursor-pointer items-center justify-center rounded-lg text-muted transition-colors hover:bg-surface-2 hover:text-ink';
 
@@ -301,7 +305,7 @@ export default function CategoryTransactions() {
         <section aria-label="Tren bulanan" className="rounded-[var(--radius-card)] border border-line bg-surface p-5 shadow-[var(--shadow-card)] lg:sticky lg:top-4 lg:col-span-5">
           <h2 className="text-xs font-bold uppercase tracking-wider text-muted">Tren bulanan</h2>
           <div className="mt-2 flex flex-wrap items-center gap-3">
-            <span className="text-3xl font-extrabold tracking-tight tabular-nums text-ink">Rp {statFmt(selectedMonthTotal)}</span>
+            <span className="text-3xl font-extrabold tracking-tight tabular-nums text-ink">Rp {totalFmt(selectedMonthTotal)}</span>
             <span
               className={`rounded-full px-2.5 py-1 text-xs font-bold ${
                 trendFlat ? 'bg-surface-2 text-muted' : trendUp ? 'bg-income-soft text-income' : 'bg-expense-soft text-expense'
@@ -329,8 +333,8 @@ export default function CategoryTransactions() {
                   <span className="min-w-7 text-lg font-extrabold leading-none tabular-nums text-ink">{String(group.day).padStart(2, '0')}</span>
                   <span className="shrink-0 rounded-md bg-brand px-2 py-0.5 text-xs font-bold text-white">{group.dayLabel}</span>
                   <span className="flex-1 text-xs font-medium text-muted tabular-nums">{group.dateStr}</span>
-                  <span className="whitespace-nowrap text-sm font-bold tabular-nums" style={{ color: trendColor }}>
-                    {sign}Rp {statFmt(group.total)}
+                  <span className={`whitespace-nowrap text-sm font-bold tabular-nums ${flow(group.total).cls}`}>
+                    {flow(group.total).sign}Rp {statFmt(group.total)}
                   </span>
                 </div>
 
@@ -347,10 +351,13 @@ export default function CategoryTransactions() {
                           <CategoryBadge name={category.name} icon={category.icon} large />
                           <span className="min-w-0 flex-1">
                             <span className="block truncate text-sm font-bold text-ink">{label}</span>
-                            <span className="block truncate text-xs font-medium text-muted">{accountName(transaction.account_id)}</span>
+                            <span className="flex items-center gap-2">
+                              <ReturnBadge transaction={transaction} />
+                              <span className="min-w-0 truncate text-xs font-medium text-muted">{accountName(transaction.account_id)}</span>
+                            </span>
                           </span>
-                          <span className="shrink-0 text-sm font-extrabold tabular-nums" style={{ color: trendColor }}>
-                            {sign}Rp {statFmt(transaction.amount)}
+                          <span className={`shrink-0 text-sm font-extrabold tabular-nums ${flow(transaction.amount).cls}`}>
+                            {flow(transaction.amount).sign}Rp {statFmt(transaction.amount)}
                           </span>
                         </button>
                       </li>

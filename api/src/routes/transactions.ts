@@ -5,7 +5,7 @@ import {
   requireAccountAccess,
   requireNonReimbursement,
 } from '../lib/access';
-import { csvImportCommitInput, receiptImportCommitInput, transactionCreate, transactionUpdate } from '../lib/validation';
+import { csvImportCommitInput, receiptImportCommitInput, transactionCreate, transactionReturn, transactionUpdate } from '../lib/validation';
 import {
   adjustBalanceStatement,
   mergeBalanceOps,
@@ -48,6 +48,8 @@ type TransactionRow = {
   installment_total: number | null;
   parent_transaction_id: string | null;
   payment_transaction_id: string | null;
+  return_of_transaction_id: string | null;
+  returned_by_transaction_id?: string | null;
   tracked_item_id?: string | null;
   refill_quantity?: number | null;
   remaining_qty_before_refill?: number | null;
@@ -86,9 +88,11 @@ type TrackedItemRefillRow = {
 const TRANSACTION_SELECT = `SELECT t.*,
   r.tracked_item_id AS tracked_item_id,
   r.quantity_added AS refill_quantity,
-  r.remaining_qty_before_refill AS remaining_qty_before_refill
+  r.remaining_qty_before_refill AS remaining_qty_before_refill,
+  rt.id AS returned_by_transaction_id
  FROM transactions t
- LEFT JOIN tracked_item_refills r ON r.transaction_id = t.id`;
+ LEFT JOIN tracked_item_refills r ON r.transaction_id = t.id
+ LEFT JOIN transactions rt ON rt.return_of_transaction_id = t.id AND rt.is_active = 1`;
 
 // Adds `months` calendar months to a unix-seconds timestamp (UTC).
 function addMonths(unixSeconds: number, months: number): number {
@@ -188,6 +192,25 @@ async function loadTrackedRefillForTransaction(
   )
     .bind(transactionId)
     .first<TrackedItemRefillRow>();
+}
+
+// True for a return, for a transaction with an active return, and for the fee
+// rows of either. Those rows only cancel out while they mirror each other.
+async function isPartOfReturn(
+  db: D1Database,
+  row: Pick<TransactionRow, 'id' | 'parent_transaction_id'>
+): Promise<boolean> {
+  const rootId = row.parent_transaction_id ?? row.id;
+  const link = await db.prepare(
+    `SELECT 1 AS linked
+     FROM transactions
+     WHERE (id = ?1 AND return_of_transaction_id IS NOT NULL)
+        OR (return_of_transaction_id = ?1 AND is_active = 1)
+     LIMIT 1`
+  )
+    .bind(rootId)
+    .first();
+  return link !== null;
 }
 
 function trackRefillFieldsPresent(body: {
@@ -388,7 +411,7 @@ app.get('/csv-imports', async (c) => {
 
 // Remove an imported file's record so the same file can be imported again.
 // With ?with_transactions=true the still-active transactions it created are
-// soft-deleted too, and their balances reversed.
+// soft-deleted too, along with their returns, and their balances reversed.
 app.delete('/csv-imports/:id', async (c) => {
   const forbidden = requireNonReimbursement(c);
   if (forbidden) return forbidden;
@@ -408,12 +431,14 @@ app.delete('/csv-imports/:id', async (c) => {
 
   if (c.req.query('with_transactions') === 'true') {
     const { results: rows } = await c.env.DB.prepare(
-      'SELECT * FROM transactions WHERE import_id = ? AND is_active = 1'
+      `SELECT * FROM transactions
+       WHERE is_active = 1
+         AND (import_id = ?1 OR return_of_transaction_id IN (SELECT id FROM transactions WHERE import_id = ?1))`
     )
       .bind(id)
       .all<TransactionRow>();
 
-    removed = rows.length;
+    removed = rows.filter((row) => row.return_of_transaction_id === null).length;
     if (rows.length > 0) {
       minDate = Math.min(...rows.map((row) => row.date));
       const balanceOps = rows.flatMap((row) => transactionBalanceOps(toBalanceRow(row, row.amount), -1));
@@ -424,12 +449,13 @@ app.delete('/csv-imports/:id', async (c) => {
         c.env.DB.prepare(
           `UPDATE transactions
            SET is_active = 0,
-               updated_by = ?,
-               deleted_by = ?,
+               updated_by = ?1,
+               deleted_by = ?1,
                deleted_at = unixepoch(),
                updated_at = unixepoch()
-           WHERE import_id = ? AND is_active = 1`
-        ).bind(actor?.id ?? null, actor?.id ?? null, id)
+           WHERE is_active = 1
+             AND (import_id = ?2 OR return_of_transaction_id IN (SELECT id FROM transactions WHERE import_id = ?2))`
+        ).bind(actor?.id ?? null, id)
       );
     }
   }
@@ -901,6 +927,107 @@ app.post('/', async (c) => {
   return c.json(results, 201);
 });
 
+// Cancel a whole transaction without removing it from history: add a mirrored
+// row with the negated amount, plus one for each transfer fee. Reports net out
+// because the return keeps the type and category of the original.
+app.post('/:id/return', async (c) => {
+  const forbidden = requireNonReimbursement(c);
+  if (forbidden) return forbidden;
+
+  const actor = getCurrentUser(c);
+  const id = c.req.param('id');
+  const body = transactionReturn.parse(await c.req.json());
+
+  const original = await c.env.DB.prepare('SELECT * FROM transactions WHERE id = ?')
+    .bind(id)
+    .first<TransactionRow>();
+  if (!original || original.is_active !== 1) {
+    return c.json({ error: 'Not found' }, 404);
+  }
+  if (original.return_of_transaction_id !== null) {
+    return c.json({ error: 'a return cannot be returned; delete it instead' }, 400);
+  }
+  if (original.parent_transaction_id !== null) {
+    return c.json({ error: 'a transfer fee cannot be returned on its own; return the transfer' }, 400);
+  }
+
+  const settledRow = await c.env.DB.prepare('SELECT 1 AS linked FROM transactions WHERE payment_transaction_id = ? LIMIT 1')
+    .bind(id)
+    .first();
+  if (settledRow) {
+    return c.json({ error: 'a credit card payment cannot be returned' }, 400);
+  }
+
+  const account = await loadActiveAccount(c.env.DB, original.account_id);
+  if (!account) {
+    return c.json({ error: 'account_id not found or inactive' }, 400);
+  }
+  if (original.transfer_to !== null && !(await loadActiveAccount(c.env.DB, original.transfer_to))) {
+    return c.json({ error: 'transfer_to not found or inactive' }, 400);
+  }
+
+  const { results: feeRows } = await c.env.DB.prepare(
+    'SELECT * FROM transactions WHERE parent_transaction_id = ? AND is_active = 1'
+  )
+    .bind(id)
+    .all<TransactionRow>();
+
+  const returnId = crypto.randomUUID();
+  const paidStatus: 'paid' | 'settle' = account.type === 'credit_card' ? 'settle' : 'paid';
+  const statements: D1PreparedStatement[] = [];
+  const balanceOps: BalanceOp[] = [];
+
+  for (const row of [original, ...feeRows]) {
+    const isMain = row.id === id;
+    statements.push(
+      c.env.DB.prepare(
+        `INSERT INTO transactions
+          (id, date, account_id, category_id, amount, note, merchant, type, transfer_to, source, paid_status, parent_transaction_id, return_of_transaction_id, created_by, updated_by)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'single', ?, ?, ?, ?, ?)`
+      ).bind(
+        isMain ? returnId : crypto.randomUUID(),
+        body.date,
+        row.account_id,
+        row.category_id,
+        -row.amount,
+        row.note,
+        row.merchant,
+        row.type,
+        row.transfer_to,
+        paidStatus,
+        isMain ? null : returnId,
+        isMain ? id : null,
+        actor?.id ?? null,
+        actor?.id ?? null
+      )
+    );
+    balanceOps.push(...transactionBalanceOps(toBalanceRow(row, -row.amount), 1));
+  }
+
+  for (const op of mergeBalanceOps(balanceOps)) {
+    statements.push(adjustBalanceStatement(c.env.DB, op));
+  }
+
+  try {
+    await c.env.DB.batch(statements);
+  } catch (err) {
+    if (err instanceof Error && /UNIQUE constraint failed:\s*transactions\.return_of_transaction_id/i.test(err.message)) {
+      return c.json({ error: 'transaction is already returned' }, 409);
+    }
+    throw err;
+  }
+
+  const refill = await loadTrackedRefillForTransaction(c.env.DB, id);
+  if (refill) {
+    await rebuildTrackedItemForecast(c.env.DB, refill.tracked_item_id);
+  }
+  await rebuildMonthlyBalancesFrom(c.env.DB, body.date, actor?.id ?? null);
+
+  const row = await c.env.DB.prepare(`${TRANSACTION_SELECT} WHERE t.id = ?`).bind(returnId).first();
+
+  return c.json(row, 201);
+});
+
 app.put('/:id', async (c) => {
   const actor = getCurrentUser(c);
   const id = c.req.param('id');
@@ -919,6 +1046,16 @@ app.put('/:id', async (c) => {
   const existingRefill = await loadTrackedRefillForTransaction(c.env.DB, id);
   if (actor?.role === 'reimbursement' && (body.is_active !== undefined || body.paid_status !== undefined)) {
     return c.json({ error: 'Forbidden' }, 403);
+  }
+
+  const mirroredFieldChanged = (body.amount !== undefined && body.amount !== existing.amount)
+    || (body.category_id !== undefined && body.category_id !== existing.category_id)
+    || (body.account_id !== undefined && body.account_id !== existing.account_id)
+    || (body.is_active !== undefined && (body.is_active ? 1 : 0) !== existing.is_active);
+  if (mirroredFieldChanged && await isPartOfReturn(c.env.DB, existing)) {
+    return c.json({
+      error: 'amount, category, account and is_active cannot change on a returned transaction or its return; delete the return first',
+    }, 409);
   }
 
   if (body.category_id !== undefined) {
@@ -964,7 +1101,7 @@ app.put('/:id', async (c) => {
     }
   }
 
-  if ((existing.type !== 'expense' || existing.transfer_to !== null || existing.parent_transaction_id !== null) && trackRefillFieldsPresent(body)) {
+  if ((existing.type !== 'expense' || existing.transfer_to !== null || existing.parent_transaction_id !== null || existing.return_of_transaction_id !== null) && trackRefillFieldsPresent(body)) {
     return c.json({ error: 'tracked item refill is only allowed for expense transactions' }, 400);
   }
 
@@ -1194,16 +1331,26 @@ app.delete('/:id', async (c) => {
     return c.json({ error: 'Forbidden' }, 403);
   }
 
-  const hard = c.req.query('hard') === 'true';
-  const linkedRefill = await loadTrackedRefillForTransaction(c.env.DB, id);
+  if (existing.parent_transaction_id !== null && await isPartOfReturn(c.env.DB, existing)) {
+    return c.json({ error: 'cannot delete only the fee of a returned transfer; delete the return first' }, 409);
+  }
 
-  const { results: children } = await c.env.DB.prepare(
-    'SELECT * FROM transactions WHERE parent_transaction_id = ?'
+  const hard = c.req.query('hard') === 'true';
+  // Deleting a return makes the original refill count again.
+  const linkedRefill = await loadTrackedRefillForTransaction(c.env.DB, existing.return_of_transaction_id ?? id);
+
+  // Fee rows, plus the return of this transaction and that return's fee rows.
+  const { results: linkedRows } = await c.env.DB.prepare(
+    `SELECT * FROM transactions
+     WHERE parent_transaction_id = ?1
+        OR return_of_transaction_id = ?1
+        OR parent_transaction_id IN (SELECT id FROM transactions WHERE return_of_transaction_id = ?1)`
   )
     .bind(id)
     .all<TransactionRow>();
 
-  const rowsToReverse = [existing, ...children].filter((row) => row.is_active === 1);
+  const rowsToReverse = [existing, ...linkedRows].filter((row) => row.is_active === 1);
+  const rebuildFrom = Math.min(existing.date, ...rowsToReverse.map((row) => row.date));
   const balanceOps: BalanceOp[] = rowsToReverse.flatMap((row) =>
     transactionBalanceOps(toBalanceRow(row, row.amount), -1)
   );
@@ -1213,13 +1360,28 @@ app.delete('/:id', async (c) => {
     statements.push(adjustBalanceStatement(c.env.DB, op));
   }
 
+  // A settled return already lowered a card payment, so undoing it makes the
+  // purchase owed again.
+  if (existing.return_of_transaction_id !== null && existing.is_active === 1 && existing.paid_status === 'paid') {
+    statements.push(
+      c.env.DB.prepare(
+        `UPDATE transactions
+         SET paid_status = 'settle',
+             payment_transaction_id = NULL,
+             updated_by = ?,
+             updated_at = unixepoch()
+         WHERE id = ? AND account_id IN (SELECT id FROM accounts WHERE type = 'credit_card')`
+      ).bind(actor?.id ?? null, existing.return_of_transaction_id)
+    );
+  }
+
   if (hard) {
     statements.push(c.env.DB.prepare('DELETE FROM transactions WHERE id = ?').bind(id));
     await c.env.DB.batch(statements);
     if (linkedRefill) {
       await rebuildTrackedItemForecast(c.env.DB, linkedRefill.tracked_item_id);
     }
-    await rebuildMonthlyBalancesFrom(c.env.DB, existing.date, actor?.id ?? null);
+    await rebuildMonthlyBalancesFrom(c.env.DB, rebuildFrom, actor?.id ?? null);
     return c.json({ id, deleted: true }, 200);
   }
 
@@ -1231,15 +1393,15 @@ app.delete('/:id', async (c) => {
            deleted_by = ?,
            deleted_at = unixepoch(),
            updated_at = unixepoch()
-       WHERE is_active = 1 AND (id = ? OR parent_transaction_id = ?)`
-    ).bind(actor?.id ?? null, actor?.id ?? null, id, id)
+       WHERE is_active = 1 AND id IN (${inPlaceholders([id, ...linkedRows])})`
+    ).bind(actor?.id ?? null, actor?.id ?? null, id, ...linkedRows.map((row) => row.id))
   );
 
   await c.env.DB.batch(statements);
   if (linkedRefill) {
     await rebuildTrackedItemForecast(c.env.DB, linkedRefill.tracked_item_id);
   }
-  await rebuildMonthlyBalancesFrom(c.env.DB, existing.date, actor?.id ?? null);
+  await rebuildMonthlyBalancesFrom(c.env.DB, rebuildFrom, actor?.id ?? null);
 
   const row = await c.env.DB.prepare(`${TRANSACTION_SELECT} WHERE t.id = ?`).bind(id).first();
 
