@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
-import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { ApiError, apiFetch, getUser } from '../../lib/api';
 import {
   INSTALLMENT_OPTIONS, RECURRING_MODES, TRANSACTION_TYPES,
@@ -66,6 +66,8 @@ export default function TransactionForm() {
   const { id }   = useParams<{ id: string }>();
   const isEdit   = Boolean(id);
   const navigate = useNavigate();
+  // A page that opens this form can ask to get the user back, for example the budget page.
+  const backTo = (useLocation().state as { backTo?: string } | null)?.backTo ?? '/transactions';
   const [searchParams] = useSearchParams();
   const presetAccountId = searchParams.get('account_id');
   const presetDate = normalizeDatePreset(searchParams.get('date'));
@@ -366,7 +368,7 @@ export default function TransactionForm() {
         navigate(`/transactions/new?${nextSearchParams.toString()}`, { replace: true });
         return;
       }
-      navigate('/transactions');
+      navigate(backTo);
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Gagal menyimpan transaksi');
     } finally {
@@ -381,7 +383,7 @@ export default function TransactionForm() {
     setDeleting(true);
     try {
       await apiFetch(`/transactions/${id}`, { method: 'DELETE' });
-      navigate('/transactions');
+      navigate(backTo);
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Gagal menghapus transaksi');
       setDeleting(false);
@@ -391,7 +393,7 @@ export default function TransactionForm() {
   // The form stays mounted when only the id changes, so hide the old row while the linked one loads.
   function openLinked(linkedId: string | null) {
     setLoading(true);
-    navigate(`/transactions/${linkedId}/edit`);
+    navigate(`/transactions/${linkedId}/edit`, { state: { backTo } });
   }
 
   function openReturn() {
@@ -412,7 +414,7 @@ export default function TransactionForm() {
         method: 'POST',
         body: JSON.stringify({ date: fromDatetimeLocal(returnDate) }),
       });
-      navigate('/transactions');
+      navigate(backTo);
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Gagal menyimpan retur');
       setReturnOpen(false);
@@ -436,7 +438,7 @@ export default function TransactionForm() {
   return (
     <PageContainer wide>
 
-      <PageHeader title={isEdit ? 'Ubah Transaksi' : 'Tambah Transaksi'} backTo="/transactions" />
+      <PageHeader title={isEdit ? 'Ubah Transaksi' : 'Tambah Transaksi'} backTo={backTo} />
 
       <form onSubmit={handleSubmit} className="mx-auto w-full max-w-xl">
         <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
@@ -869,7 +871,7 @@ export default function TransactionForm() {
             <Button type="submit" block disabled={busy}>
               {saving ? 'Menyimpan…' : isEdit ? 'Simpan perubahan' : continueMode ? 'Lanjut' : 'Tambah transaksi'}
             </Button>
-            <Button variant="secondary" block disabled={busy} onClick={() => navigate('/transactions')}>
+            <Button variant="secondary" block disabled={busy} onClick={() => navigate(backTo)}>
               Batal
             </Button>
           </div>

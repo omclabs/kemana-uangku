@@ -34,17 +34,31 @@ export function previousMonthKey(key: string, back = 1): string {
 
 // Same counting rules as Dashboard: transfers count as expense only when the
 // destination account is flagged count_transfer_as_expense.
+function countsInMonth(t: Transaction, flaggedAccountIds: Set<string>, key: string): boolean {
+  if (monthKeyOf(new Date(t.date * 1000)) !== key) return false;
+  if (t.type !== 'income' && t.type !== 'expense') return false;
+  return t.transfer_to === null || flaggedAccountIds.has(t.transfer_to);
+}
+
+export function expensesInMonth(transactions: Transaction[], flaggedAccountIds: Set<string>, key: string): Transaction[] {
+  return transactions.filter((t) => t.type === 'expense' && countsInMonth(t, flaggedAccountIds, key));
+}
+
+export function spentByCategory(transactions: Transaction[], flaggedAccountIds: Set<string>, key: string): Map<string | null, number> {
+  const totals = new Map<string | null, number>();
+  for (const t of expensesInMonth(transactions, flaggedAccountIds, key)) {
+    totals.set(t.category_id, (totals.get(t.category_id) ?? 0) + t.amount);
+  }
+  return totals;
+}
+
 export function summarizeMonth(
   transactions: Transaction[],
   flaggedAccountIds: Set<string>,
   key: string,
   override?: { income: number; expense: number } | null,
 ): MonthSummary {
-  const counted = transactions.filter((t) => {
-    if (monthKeyOf(new Date(t.date * 1000)) !== key) return false;
-    if (t.type !== 'income' && t.type !== 'expense') return false;
-    return t.transfer_to === null || flaggedAccountIds.has(t.transfer_to);
-  });
+  const counted = transactions.filter((t) => countsInMonth(t, flaggedAccountIds, key));
 
   const incomeTx = counted.filter((t) => t.type === 'income' && t.transfer_to === null);
   const expenseTx = counted.filter((t) => t.type === 'expense');
@@ -52,10 +66,7 @@ export function summarizeMonth(
   const income = override?.income ?? incomeTx.reduce((s, t) => s + t.amount, 0);
   const expense = override?.expense ?? expenseTx.reduce((s, t) => s + t.amount, 0);
 
-  const byCategory = new Map<string | null, number>();
-  for (const t of expenseTx) {
-    byCategory.set(t.category_id, (byCategory.get(t.category_id) ?? 0) + t.amount);
-  }
+  const byCategory = spentByCategory(expenseTx, flaggedAccountIds, key);
   // Shares are measured against the categories that still cost money, so a
   // category that nets below zero after a return cannot push another past 100%.
   const spending = [...byCategory.entries()].filter(([, total]) => total > 0);
