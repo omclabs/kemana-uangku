@@ -2,6 +2,7 @@ import { Hono } from 'hono';
 import { ZodError } from 'zod';
 import { authMiddleware, type Bindings } from './middleware/auth';
 import { AppConfigError, assertRequiredBindings, resolveAllowedOrigin } from './lib/security';
+import { isStaleWriteError, STALE_WRITE_MESSAGE } from './lib/stale-guard';
 import authRoute from './routes/auth';
 import configRoute from './routes/config';
 import categoriesRoute from './routes/categories';
@@ -73,6 +74,13 @@ app.notFound((c) => c.json({ error: 'Not Found' }, 404));
 app.onError((err, c) => {
   if (err instanceof ZodError) {
     const response = c.json({ error: 'Validation failed', details: err.issues }, 400);
+    applySecurityHeaders(response);
+    return response;
+  }
+
+  if (isStaleWriteError(err)) {
+    console.warn('Stale write refused', { method: c.req.method, path: c.req.path });
+    const response = c.json({ error: STALE_WRITE_MESSAGE }, 409);
     applySecurityHeaders(response);
     return response;
   }

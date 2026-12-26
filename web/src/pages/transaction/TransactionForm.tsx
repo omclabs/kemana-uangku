@@ -997,6 +997,8 @@ export default function TransactionForm() {
             <p style={{ margin: '10px 0 0', fontSize: 13, lineHeight: 1.5, color: 'var(--muted)' }}>
               Transaksi ini akan dihapus dari catatan aktif, dan saldo akun serta ringkasan bulanan diperbarui otomatis.
               {returnedById && ' Returnya ikut terhapus.'}
+              {!returnOfId && accounts.find((item) => item.id === transferTo)?.type === 'credit_card'
+                && ' Transaksi kartu yang dilunasi pembayaran ini jadi belum lunas lagi.'}
               {returnOfId && ' Transaksi aslinya berlaku lagi.'}
             </p>
             <p style={{ margin: '10px 0 0', fontSize: 13, lineHeight: 1.5, color: 'var(--muted)' }}>

@@ -2,6 +2,10 @@ export function inPlaceholders(values: readonly unknown[]): string {
   return values.map(() => '?').join(',');
 }
 
+// D1 allows 100 bound parameters per query. For lists that can be longer, use
+// `WHERE id IN ${JSON_LIST}` and bind JSON.stringify(ids) as one parameter.
+export const JSON_LIST = '(SELECT value FROM json_each(?))';
+
 export async function sha256Hex(data: ArrayBuffer): Promise<string> {
   const digest = await crypto.subtle.digest('SHA-256', data);
   return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, '0')).join('');

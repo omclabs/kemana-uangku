@@ -5,7 +5,7 @@ import { categoryVisual } from '../../lib/categories';
 import MaskIcon from '../../components/MaskIcon';
 import { categoryIconUrl } from '../../lib/categoryIcons';
 import { ApiError, apiFetch, getUser } from '../../lib/api';
-import { signedFmt, totalFmt, truncateNote, maskAmount, isInflow } from '../../lib/format';
+import { clampPct, signedFmt, totalFmt, truncateNote, maskAmount, isInflow } from '../../lib/format';
 import ReturnBadge from '../../components/ReturnBadge';
 import type { Account, Category, Transaction } from '../../lib/types';
 import PageContainer from '../../components/PageContainer';
@@ -382,7 +382,7 @@ export default function TransactionList() {
   const spentPct = summary.income > 0
     ? (summary.expense / summary.income) * 100
     : (summary.expense > 0 ? 100 : 0);
-  const spentPctClamped = Math.min(Math.max(spentPct, 0), 100);
+  const spentPctClamped = clampPct(spentPct);
   const sharedCells = calendar.cells.map((cell) => ({ ...cell, deposit: cell.income, withdrawal: cell.expense }));
   const sharedMonths = yearMonths.map((month) => ({
     ...month,

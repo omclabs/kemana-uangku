@@ -1,10 +1,21 @@
 import { z } from 'zod';
 
+const MAX_AMOUNT = 999_999_999;
+// Loans can owe more than one transaction may move.
+const MIN_BALANCE = -99_999_999_999;
+// 31 December 2099. A date beyond what SQLite can format breaks the monthly
+// balance rebuild, and with it every later write.
+const MAX_DATE = 4_102_444_799;
+
+const unixDate = z.number().int().min(0).max(MAX_DATE);
+const signedAmount = z.number().finite().min(-MAX_AMOUNT).max(MAX_AMOUNT)
+  .refine((value) => value !== 0, { message: 'amount must not be zero' });
+
 export const categoryCreate = z.object({
   name: z.string().min(1).max(200),
   type: z.enum(['income', 'expense']),
   parent_id: z.string().min(1).nullable().optional(),
-  budget_monthly: z.number().nonnegative().finite().max(999_999_999).optional(),
+  budget_monthly: z.number().nonnegative().finite().max(MAX_AMOUNT).optional(),
   icon: z.string().min(1).max(40).nullable().optional(),
 });
 
@@ -19,13 +30,13 @@ export const budgetUpsert = z.object({
   items: z.array(
     z.object({
       category_id: z.string().min(1),
-      amount: z.number().nonnegative().finite().max(999_999_999),
+      amount: z.number().nonnegative().finite().max(MAX_AMOUNT),
     })
   ),
 });
 
 export const budgetYearSeed = z.object({
-  amount: z.number().nonnegative().finite().max(999_999_999),
+  amount: z.number().nonnegative().finite().max(MAX_AMOUNT),
 });
 
 export const accountCreate = z.object({
@@ -40,9 +51,9 @@ export const accountCreate = z.object({
     'investment',
     'loan',
   ]),
-  balance: z.number().finite().max(999_999_999).optional(),
+  balance: z.number().finite().min(MIN_BALANCE).max(MAX_AMOUNT).optional(),
   parent_id: z.string().min(1).nullable().optional(),
-  credit_limit: z.number().nonnegative().finite().max(999_999_999).nullable().optional(),
+  credit_limit: z.number().nonnegative().finite().max(MAX_AMOUNT).nullable().optional(),
   billing_date: z.number().int().min(1).max(28).nullable().optional(),
   include_in_total: z.boolean().optional(),
   count_transfer_as_expense: z.boolean().optional(),
@@ -92,15 +103,15 @@ export const changePassword = z.object({
 
 export const transactionCreate = z
   .object({
-    date: z.number().int(),
+    date: unixDate,
     account_id: z.string().min(1),
     category_id: z.string().min(1).nullable().optional(),
-    amount: z.number().finite().max(999_999_999).refine((value) => value !== 0, { message: 'amount must not be zero' }),
+    amount: signedAmount,
     note: z.string().max(1000).optional(),
     merchant: z.string().trim().max(200).optional(),
     type: z.enum(['income', 'expense', 'transfer']),
     transfer_to: z.string().min(1).nullable().optional(),
-    fee: z.number().nonnegative().finite().max(999_999_999).nullable().optional(),
+    fee: z.number().nonnegative().finite().max(MAX_AMOUNT).nullable().optional(),
     tracked_item_id: z.string().min(1).nullable().optional(),
     refill_quantity: z.number().positive().nullable().optional(),
     remaining_qty_before_refill: z.number().nonnegative().nullable().optional(),
@@ -117,14 +128,14 @@ export const transactionCreate = z
   });
 
 export const transactionReturn = z.object({
-  date: z.number().int(),
+  date: unixDate,
 });
 
 export const transactionUpdate = z.object({
-  date: z.number().int().optional(),
+  date: unixDate.optional(),
   account_id: z.string().min(1).optional(),
   category_id: z.string().min(1).nullable().optional(),
-  amount: z.number().finite().max(999_999_999).refine((value) => value !== 0, { message: 'amount must not be zero' }).optional(),
+  amount: signedAmount.optional(),
   note: z.string().max(1000).optional(),
   merchant: z.string().trim().max(200).nullable().optional(),
   tracked_item_id: z.string().min(1).nullable().optional(),
@@ -168,8 +179,8 @@ export const receiptImportDraftItem = z.object({
   id: z.string().min(1),
   kind: z.enum(['item', 'voucher', 'manual']),
   note: z.string().max(1000),
-  amount: z.number().finite().max(999_999_999).refine((value) => value !== 0, { message: 'amount must not be zero' }),
-  date: z.number().int(),
+  amount: signedAmount,
+  date: unixDate,
   category_id: z.string().min(1).nullable(),
   included: z.boolean(),
   origin: z.enum(['parsed', 'manual']),
@@ -187,7 +198,7 @@ export const receiptImportMerchant = z.enum(['generic', 'superindo']);
 
 export const csvImportDraftItem = z.object({
   id: z.string().min(1),
-  amount: z.number().finite().max(999_999_999).refine((v) => v !== 0, { message: 'amount must not be zero' }),
+  amount: signedAmount,
   description: z.string().max(1000),
   merchant: z.string().trim().max(200).nullable(),
   category_id: z.string().min(1).nullable(),
@@ -197,7 +208,7 @@ export const csvImportDraftItem = z.object({
 
 export const csvImportCommitInput = z.object({
   account_id: z.string().min(1),
-  date: z.number().int(),
+  date: unixDate,
   file_hash: z.string().length(64),
   file_name: z.string().max(255).nullable().optional(),
   draft_items: z.array(csvImportDraftItem).min(1),

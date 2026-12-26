@@ -4,7 +4,7 @@ import type { Bindings } from '../middleware/auth';
 import { authLogin } from '../lib/validation';
 import { assertRequiredBindings, isDefaultAdminPasswordHash } from '../lib/security';
 import { hashToken, newSessionToken, SESSION_TTL_SECONDS } from '../lib/session';
-import { checkLoginRateLimit } from '../lib/ratelimit';
+import { clearLoginAttempts, isLoginAllowed } from '../lib/ratelimit';
 
 const app = new Hono<{ Bindings: Bindings }>();
 
@@ -21,8 +21,8 @@ app.post('/login', async (c) => {
 
   const body = authLogin.parse(await c.req.json());
 
-  const rateLimit = await checkLoginRateLimit(c.env.RATE_LIMIT_KV, body.username);
-  if (!rateLimit.allowed) {
+  const address = c.req.header('CF-Connecting-IP') ?? 'unknown';
+  if (!(await isLoginAllowed(c.env.DB, body.username, address))) {
     return c.json({ error: 'Too many login attempts, try again later' }, 429);
   }
 
@@ -41,6 +41,8 @@ app.post('/login', async (c) => {
   if (!valid) {
     return c.json({ error: 'Invalid credentials' }, 401);
   }
+
+  await clearLoginAttempts(c.env.DB, body.username, address);
 
   const mustChangePassword =
     row.role === 'admin' && row.id === 'user-admin' && isDefaultAdminPasswordHash(row.password_hash);

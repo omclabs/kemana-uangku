@@ -28,6 +28,11 @@ function buildStatementRange(anchor: Date, billingDate: number, offset: number) 
   return { start, endExclusive };
 }
 
+// What a card transaction adds to the bill. Income such as cashback lowers it.
+function owedAmount(transaction: Transaction): number {
+  return transaction.type === 'income' ? -transaction.amount : transaction.amount;
+}
+
 export default function AccountPayment() {
   const { id } = useParams<{ id: string }>();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -113,7 +118,7 @@ export default function AccountPayment() {
       return {
         ...range,
         items,
-        subtotal: items.reduce((sum, item) => sum + item.amount, 0),
+        subtotal: items.reduce((sum, item) => sum + owedAmount(item), 0),
       };
     });
   }, [id, ranges, transactions]);
@@ -122,7 +127,7 @@ export default function AccountPayment() {
     const rowMap = new Map(transactions.map((transaction) => [transaction.id, transaction]));
     return selectedIds.map((transactionId) => rowMap.get(transactionId)).filter((transaction): transaction is Transaction => Boolean(transaction));
   }, [selectedIds, transactions]);
-  const selectedTotal = selectedRows.reduce((sum, transaction) => sum + transaction.amount, 0);
+  const selectedTotal = Math.round(100 * selectedRows.reduce((sum, transaction) => sum + owedAmount(transaction), 0)) / 100;
 
   function toggleSelected(transactionId: string) {
     setSelectedIds((current) => (
@@ -155,6 +160,10 @@ export default function AccountPayment() {
     }
     if (selectedIds.length === 0) {
       setError('Pilih minimal satu transaksi');
+      return;
+    }
+    if (selectedTotal < 0) {
+      setError('Total pilihan masih minus. Tambahkan transaksi belanja supaya totalnya nol atau lebih.');
       return;
     }
 
@@ -289,8 +298,8 @@ export default function AccountPayment() {
                           <span className="mt-1 block text-xs font-bold text-accent">Dibayar oleh {transaction.payment_transaction_id}</span>
                         )}
                       </span>
-                      <span className={`shrink-0 text-right text-sm font-extrabold tabular-nums ${transaction.amount < 0 ? 'text-income' : 'text-expense'}`}>
-                        Rp {totalFmt(transaction.amount)}
+                      <span className={`shrink-0 text-right text-sm font-extrabold tabular-nums ${owedAmount(transaction) < 0 ? 'text-income' : 'text-expense'}`}>
+                        Rp {totalFmt(owedAmount(transaction))}
                       </span>
                       <span className="mt-0.5 flex shrink-0"><Check state={checked ? 'all' : 'none'} /></span>
                     </button>

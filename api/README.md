@@ -13,7 +13,6 @@ Declared in `src/middleware/auth.ts`'s `Bindings` type:
 | `ALLOWED_ORIGINS` | no | Comma-separated CORS allowlist; falls back to a hardcoded localhost dev list if unset |
 | `ALLOW_API_TOKEN_AUTH` | no | `'true'` to accept `API_TOKEN` as a bearer credential (resolves to the first active admin). Off by default. |
 | `APP_VERSION` / `COMMIT_SHA` / `DEPLOYED_AT` | no | Build metadata injected by `make deploy-api`, surfaced in the Config screen |
-| `RATE_LIMIT_KV` | no | Workers KV namespace for login rate limiting; skipped (always allowed) if unset |
 
 `assertRequiredBindings()` (`src/lib/security.ts`) throws if `DB`/`API_TOKEN` are missing — every request fails fast rather than hitting a null-binding error deep in a route.
 
@@ -48,7 +47,7 @@ Or via Docker from the repo root: `make start-dev` (see [root README](../README.
 
 ## Auth
 
-Session-based. `POST /auth/login` verifies `{username, password}` (bcrypt) against `users`, creates a row in `sessions` (30-day expiry, only the SHA-256 hash of the token is stored), and returns the raw token once. Every other route requires `Authorization: Bearer <token>`, checked against `sessions` (or, if `ALLOW_API_TOKEN_AUTH=true` and the token matches `API_TOKEN`, resolved to the first active admin as a fallback path). `POST /auth/logout` hashes the bearer token and sets `sessions.is_active = 0` for the matching row, revoking it immediately; it's idempotent, returning `{ success: true }` even if no matching session exists. Login attempts are rate-limited per username (5 per 15 minutes) via the optional `RATE_LIMIT_KV` binding.
+Session-based. `POST /auth/login` verifies `{username, password}` (bcrypt) against `users`, creates a row in `sessions` (30-day expiry, only the SHA-256 hash of the token is stored), and returns the raw token once. Every other route requires `Authorization: Bearer <token>`, checked against `sessions` (or, if `ALLOW_API_TOKEN_AUTH=true` and the token matches `API_TOKEN`, resolved to the first active admin as a fallback path). `POST /auth/logout` hashes the bearer token and sets `sessions.is_active = 0` for the matching row, revoking it immediately; it's idempotent, returning `{ success: true }` even if no matching session exists. Login attempts are counted in `login_attempts`: 5 per 15 minutes for one username from one address, and 30 for one username from all addresses. A successful login clears the count.
 
 Roles: `admin` (full access), `user` (full app access, no user management), `reimbursement` (scoped to specific credit card accounts granted via `user_account_access`, read-only on budgets/tracked-items, no user management).
 
@@ -67,7 +66,7 @@ Changing a password (`POST /users/:id/change-password`) invalidates every sessio
 | POST / PUT / DELETE | `/categories`, `/categories/:id` | admin, user |
 | GET | `/accounts`, `/accounts/:id` | any (reimbursement scoped to assigned credit cards) |
 | POST / PUT / DELETE | `/accounts`, `/accounts/:id` | admin, user |
-| POST | `/accounts/:id/payments` | admin, user, reimbursement (on assigned cards) |
+| POST | `/accounts/:id/payments` | admin, user |
 | GET | `/balances` | any (reimbursement scoped) |
 | GET / PUT | `/budgets`, `/budgets/:month` | admin, user |
 | GET / POST / PUT / DELETE | `/users`, `/users/:id` | admin |
@@ -102,6 +101,7 @@ Applied in filename order via `wrangler d1 migrations apply`. **Note:** `0006_al
 | `0011_reimbursement_access.sql` | `reimbursement` role, `user_account_access` grant table |
 | `0012_tracked_items.sql` | `tracked_items`, `tracked_item_refills` tables |
 | `0019_transaction_returns.sql` | `transactions.return_of_transaction_id`, one active return per transaction |
+| `0020_login_attempts.sql` | `login_attempts`, the counters behind the login limit |
 
 ## Testing
 

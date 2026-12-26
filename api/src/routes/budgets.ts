@@ -1,7 +1,7 @@
 import { Hono } from 'hono';
 import { getCurrentUser, type Bindings } from '../middleware/auth';
 import { requireNonReimbursement } from '../lib/access';
-import { inPlaceholders } from '../lib/db';
+import { inPlaceholders, JSON_LIST } from '../lib/db';
 import { budgetUpsert, budgetYearSeed, monthKey, yearKey } from '../lib/validation';
 
 const app = new Hono<{ Bindings: Bindings }>();
@@ -151,13 +151,12 @@ app.put('/:month', async (c) => {
   const categoryMap = new Map<string, { id: string; type: string; is_active: number }>();
 
   if (categoryIds.length > 0) {
-    const placeholders = inPlaceholders(categoryIds);
     const { results } = await c.env.DB.prepare(
       `SELECT id, type, is_active
        FROM categories
-       WHERE id IN (${placeholders})`
+       WHERE id IN ${JSON_LIST}`
     )
-      .bind(...categoryIds)
+      .bind(JSON.stringify(categoryIds))
       .all<{ id: string; type: string; is_active: number }>();
 
     for (const category of results) {
@@ -178,30 +177,29 @@ app.put('/:month', async (c) => {
     }
   }
 
-  const statements: D1PreparedStatement[] = [
-    c.env.DB.prepare('DELETE FROM budgets WHERE month_start = ?').bind(monthStart),
-  ];
-
-  for (const item of body.items) {
-    statements.push(
-      c.env.DB.prepare(
-        `INSERT INTO budgets
-          (id, category_id, month_start, month_key, amount, created_by, updated_by)
-         VALUES (?, ?, ?, ?, ?, ?, ?)`
+  // Only the submitted categories change; the others keep their saved budget.
+  const statements = body.items.map((item) =>
+    c.env.DB.prepare(
+      `INSERT INTO budgets
+        (id, category_id, month_start, month_key, amount, created_by, updated_by)
+       VALUES (?, ?, ?, ?, ?, ?, ?)
+       ON CONFLICT (category_id, month_start) DO UPDATE
+       SET amount = excluded.amount, updated_by = excluded.updated_by, updated_at = unixepoch()`
+    )
+      .bind(
+        crypto.randomUUID(),
+        item.category_id,
+        monthStart,
+        month,
+        item.amount,
+        actor?.id ?? null,
+        actor?.id ?? null
       )
-        .bind(
-          crypto.randomUUID(),
-          item.category_id,
-          monthStart,
-          month,
-          item.amount,
-          actor?.id ?? null,
-          actor?.id ?? null
-        )
-    );
-  }
+  );
 
-  await c.env.DB.batch(statements);
+  if (statements.length > 0) {
+    await c.env.DB.batch(statements);
+  }
 
   return c.json(await buildBudgetMonthResponse(c.env.DB, month), 200);
 });

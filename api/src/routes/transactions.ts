@@ -14,8 +14,9 @@ import {
   type TransactionBalanceRow,
 } from '../lib/balance';
 import { LIABILITY_ACCOUNT_TYPES } from '../lib/constants';
-import { inPlaceholders, sha256Hex } from '../lib/db';
+import { inPlaceholders, JSON_LIST, sha256Hex } from '../lib/db';
 import { rebuildMonthlyBalancesFrom } from '../lib/month-balance';
+import { guardStatement, readTransactionsWithGuard } from '../lib/stale-guard';
 import { buildReceiptDraft } from '../lib/receipt-import';
 import { buildCsvImportDraft } from '../lib/csv-import';
 import { rebuildTrackedItemForecast } from '../lib/tracked-items';
@@ -94,6 +95,12 @@ const TRANSACTION_SELECT = `SELECT t.*,
  LEFT JOIN tracked_item_refills r ON r.transaction_id = t.id
  LEFT JOIN transactions rt ON rt.return_of_transaction_id = t.id AND rt.is_active = 1`;
 
+// A transaction, its fee rows, its return and the fee rows of that return.
+const TRANSACTION_FAMILY = `id = ?1
+  OR parent_transaction_id = ?1
+  OR return_of_transaction_id = ?1
+  OR parent_transaction_id IN (SELECT id FROM transactions WHERE return_of_transaction_id = ?1)`;
+
 // Adds `months` calendar months to a unix-seconds timestamp (UTC).
 function addMonths(unixSeconds: number, months: number): number {
   const d = new Date(unixSeconds * 1000);
@@ -169,6 +176,17 @@ async function validateCategoryForType(
   return null;
 }
 
+// Import rows mostly share a few categories, so each one is looked up once.
+function createCategoryValidator(db: D1Database) {
+  const results = new Map<string, Promise<string | null>>();
+  return (categoryId: string, transactionType?: 'income' | 'expense'): Promise<string | null> => {
+    const key = `${transactionType ?? ''}:${categoryId}`;
+    const known = results.get(key) ?? validateCategoryForType(db, categoryId, transactionType);
+    results.set(key, known);
+    return known;
+  };
+}
+
 function toBalanceRow(
   row: Pick<TransactionRow, 'account_id' | 'transfer_to' | 'type'>,
   amount: number
@@ -212,6 +230,30 @@ async function isPartOfReturn(
     .first();
   return link !== null;
 }
+
+// The family read for a fee row does not include a return of its parent, so
+// changing the fee needs its own check that no return was added meanwhile.
+function parentNotReturnedGuard(db: D1Database, parentId: string): D1PreparedStatement {
+  return guardStatement(
+    db,
+    'NOT EXISTS (SELECT 1 FROM transactions WHERE return_of_transaction_id = ?1 AND is_active = 1)',
+    parentId
+  );
+}
+
+// Makes paid card rows owed again. `where` selects them by the parameter ?1.
+function reopenRowsStatement(db: D1Database, where: string, bind: string, actorId: string | null): D1PreparedStatement {
+  return db.prepare(
+    `UPDATE transactions
+     SET paid_status = 'settle',
+         payment_transaction_id = NULL,
+         updated_by = ?2,
+         updated_at = unixepoch()
+     WHERE ${where}`
+  ).bind(bind, actorId);
+}
+
+const PAID_BY = 'payment_transaction_id = ?1';
 
 function trackRefillFieldsPresent(body: {
   tracked_item_id?: string | null;
@@ -264,11 +306,10 @@ async function createImportedExpenseRows(
   const minDate = Math.min(...rows.map((row) => row.date));
   await rebuildMonthlyBalancesFrom(db, minDate, actorId);
 
-  const placeholders = inPlaceholders(insertedIds);
   const { results } = await db.prepare(
-    `SELECT * FROM transactions WHERE id IN (${placeholders}) ORDER BY date ASC, created_at ASC`
+    `SELECT * FROM transactions WHERE id IN ${JSON_LIST} ORDER BY date ASC, created_at ASC`
   )
-    .bind(...insertedIds)
+    .bind(JSON.stringify(insertedIds))
     .all<TransactionRow>();
 
   return results;
@@ -430,13 +471,13 @@ app.delete('/csv-imports/:id', async (c) => {
   let minDate: number | null = null;
 
   if (c.req.query('with_transactions') === 'true') {
-    const { results: rows } = await c.env.DB.prepare(
-      `SELECT * FROM transactions
-       WHERE is_active = 1
-         AND (import_id = ?1 OR return_of_transaction_id IN (SELECT id FROM transactions WHERE import_id = ?1))`
-    )
-      .bind(id)
-      .all<TransactionRow>();
+    const { rows, guard } = await readTransactionsWithGuard<TransactionRow>(
+      c.env.DB,
+      `is_active = 1
+       AND (import_id = ?1 OR return_of_transaction_id IN (SELECT id FROM transactions WHERE import_id = ?1))`,
+      id
+    );
+    statements.push(guard);
 
     removed = rows.filter((row) => row.return_of_transaction_id === null).length;
     if (rows.length > 0) {
@@ -530,6 +571,7 @@ app.post('/import-receipt/commit', async (c) => {
     return c.json({ error: 'at least one included row is required' }, 400);
   }
 
+  const validateCategory = createCategoryValidator(c.env.DB);
   for (const row of includedRows) {
     if (!row.note.trim()) {
       return c.json({ error: `note required for row ${row.id}` }, 400);
@@ -537,8 +579,7 @@ app.post('/import-receipt/commit', async (c) => {
     if (!row.category_id) {
       return c.json({ error: `category_id required for row ${row.id}` }, 400);
     }
-    const categoryError = await validateCategoryForType(
-      c.env.DB,
+    const categoryError = await validateCategory(
       row.category_id,
       row.kind === 'voucher' || row.amount < 0 ? undefined : 'expense'
     );
@@ -632,6 +673,7 @@ app.post('/import-csv/commit', async (c) => {
     return c.json({ error: 'at least one included row is required' }, 400);
   }
 
+  const validateCategory = createCategoryValidator(c.env.DB);
   for (const row of includedRows) {
     if (!row.description.trim()) {
       return c.json({ error: `description required for row ${row.id}` }, 400);
@@ -639,8 +681,7 @@ app.post('/import-csv/commit', async (c) => {
     if (!row.category_id) {
       return c.json({ error: `category_id required for row ${row.id}` }, 400);
     }
-    const categoryError = await validateCategoryForType(
-      c.env.DB,
+    const categoryError = await validateCategory(
       row.category_id,
       row.amount < 0 ? undefined : 'expense'
     );
@@ -652,7 +693,7 @@ app.post('/import-csv/commit', async (c) => {
   const paidStatus: 'paid' | 'settle' = account.type === 'credit_card' ? 'settle' : 'paid';
 
   const importId = crypto.randomUUID();
-  const guardStatement = c.env.DB.prepare(
+  const importRecordStatement = c.env.DB.prepare(
     `INSERT INTO transaction_csv_imports (id, file_hash, file_name, account_id, date, row_count, created_by)
      VALUES (?, ?, ?, ?, ?, ?, ?)`
   ).bind(
@@ -679,7 +720,7 @@ app.post('/import-csv/commit', async (c) => {
         merchant: row.merchant?.trim() || null,
         paid_status: paidStatus,
       })),
-      [guardStatement],
+      [importRecordStatement],
       importId
     );
   } catch (err) {
@@ -917,11 +958,10 @@ app.post('/', async (c) => {
     actor?.id ?? null
   );
 
-  const placeholders = inPlaceholders(insertedIds);
   const { results } = await c.env.DB.prepare(
-    `${TRANSACTION_SELECT} WHERE t.id IN (${placeholders}) ORDER BY t.date ASC, t.installment_index ASC`
+    `${TRANSACTION_SELECT} WHERE t.id IN ${JSON_LIST} ORDER BY t.date ASC, t.installment_index ASC`
   )
-    .bind(...insertedIds)
+    .bind(JSON.stringify(insertedIds))
     .all<TransactionRow>();
 
   return c.json(results, 201);
@@ -938,9 +978,8 @@ app.post('/:id/return', async (c) => {
   const id = c.req.param('id');
   const body = transactionReturn.parse(await c.req.json());
 
-  const original = await c.env.DB.prepare('SELECT * FROM transactions WHERE id = ?')
-    .bind(id)
-    .first<TransactionRow>();
+  const { rows: family, guard } = await readTransactionsWithGuard<TransactionRow>(c.env.DB, TRANSACTION_FAMILY, id);
+  const original = family.find((row) => row.id === id);
   if (!original || original.is_active !== 1) {
     return c.json({ error: 'Not found' }, 404);
   }
@@ -966,15 +1005,11 @@ app.post('/:id/return', async (c) => {
     return c.json({ error: 'transfer_to not found or inactive' }, 400);
   }
 
-  const { results: feeRows } = await c.env.DB.prepare(
-    'SELECT * FROM transactions WHERE parent_transaction_id = ? AND is_active = 1'
-  )
-    .bind(id)
-    .all<TransactionRow>();
+  const feeRows = family.filter((row) => row.parent_transaction_id === id && row.is_active === 1);
 
   const returnId = crypto.randomUUID();
   const paidStatus: 'paid' | 'settle' = account.type === 'credit_card' ? 'settle' : 'paid';
-  const statements: D1PreparedStatement[] = [];
+  const statements: D1PreparedStatement[] = [guard];
   const balanceOps: BalanceOp[] = [];
 
   for (const row of [original, ...feeRows]) {
@@ -1031,9 +1066,8 @@ app.post('/:id/return', async (c) => {
 app.put('/:id', async (c) => {
   const actor = getCurrentUser(c);
   const id = c.req.param('id');
-  const existing = await c.env.DB.prepare('SELECT * FROM transactions WHERE id = ?')
-    .bind(id)
-    .first<TransactionRow>();
+  const { rows: family, guard } = await readTransactionsWithGuard<TransactionRow>(c.env.DB, TRANSACTION_FAMILY, id);
+  const existing = family.find((row) => row.id === id);
 
   if (!existing) {
     return c.json({ error: 'Not found' }, 404);
@@ -1047,6 +1081,10 @@ app.put('/:id', async (c) => {
   if (actor?.role === 'reimbursement' && (body.is_active !== undefined || body.paid_status !== undefined)) {
     return c.json({ error: 'Forbidden' }, 403);
   }
+  // Their accounts are all credit cards, where a paid row is part of a card payment.
+  if (actor?.role === 'reimbursement' && existing.paid_status === 'paid') {
+    return c.json({ error: 'cannot change a transaction already paid by a card payment' }, 403);
+  }
 
   const mirroredFieldChanged = (body.amount !== undefined && body.amount !== existing.amount)
     || (body.category_id !== undefined && body.category_id !== existing.category_id)
@@ -1056,6 +1094,17 @@ app.put('/:id', async (c) => {
     return c.json({
       error: 'amount, category, account and is_active cannot change on a returned transaction or its return; delete the return first',
     }, 409);
+  }
+
+  // Removing a card payment reopened the rows it paid, so bringing it back
+  // would count the money without paying anything.
+  if (body.is_active === true && existing.is_active === 0 && existing.transfer_to !== null) {
+    const destination = await c.env.DB.prepare('SELECT type FROM accounts WHERE id = ?')
+      .bind(existing.transfer_to)
+      .first<{ type: string }>();
+    if (destination?.type === 'credit_card') {
+      return c.json({ error: 'a removed card payment cannot be restored; pay the card again' }, 409);
+    }
   }
 
   if (body.category_id !== undefined) {
@@ -1143,12 +1192,7 @@ app.put('/:id', async (c) => {
   // so a restored/disabled transfer doesn't leave its fee row's balance stale.
   let feeChildren: TransactionRow[] = [];
   if (newIsActive !== existing.is_active) {
-    const { results } = await c.env.DB.prepare(
-      'SELECT * FROM transactions WHERE parent_transaction_id = ? AND is_active = ?'
-    )
-      .bind(id, existing.is_active)
-      .all<TransactionRow>();
-    feeChildren = results;
+    feeChildren = family.filter((row) => row.parent_transaction_id === id && row.is_active === existing.is_active);
 
     for (const child of feeChildren) {
       balanceOps.push(
@@ -1201,7 +1245,10 @@ app.put('/:id', async (c) => {
     }
   }
 
-  const statements: D1PreparedStatement[] = [];
+  const statements: D1PreparedStatement[] = [guard];
+  if (mirroredFieldChanged && existing.parent_transaction_id !== null) {
+    statements.push(parentNotReturnedGuard(c.env.DB, existing.parent_transaction_id));
+  }
   const trackedItemIdsToRebuild = new Set<string>();
 
   statements.push(
@@ -1281,6 +1328,10 @@ app.put('/:id', async (c) => {
     trackedItemIdsToRebuild.add(resultingTrackedItem.id);
   }
 
+  if (existing.is_active === 1 && newIsActive === 0) {
+    statements.push(reopenRowsStatement(c.env.DB, PAID_BY, id, actor?.id ?? null));
+  }
+
   if (feeChildren.length > 0) {
     statements.push(
       c.env.DB.prepare(
@@ -1317,9 +1368,8 @@ app.put('/:id', async (c) => {
 app.delete('/:id', async (c) => {
   const actor = getCurrentUser(c);
   const id = c.req.param('id');
-  const existing = await c.env.DB.prepare('SELECT * FROM transactions WHERE id = ?')
-    .bind(id)
-    .first<TransactionRow>();
+  const { rows: family, guard } = await readTransactionsWithGuard<TransactionRow>(c.env.DB, TRANSACTION_FAMILY, id);
+  const existing = family.find((row) => row.id === id);
 
   if (!existing) {
     return c.json({ error: 'Not found' }, 404);
@@ -1339,40 +1389,34 @@ app.delete('/:id', async (c) => {
   // Deleting a return makes the original refill count again.
   const linkedRefill = await loadTrackedRefillForTransaction(c.env.DB, existing.return_of_transaction_id ?? id);
 
-  // Fee rows, plus the return of this transaction and that return's fee rows.
-  const { results: linkedRows } = await c.env.DB.prepare(
-    `SELECT * FROM transactions
-     WHERE parent_transaction_id = ?1
-        OR return_of_transaction_id = ?1
-        OR parent_transaction_id IN (SELECT id FROM transactions WHERE return_of_transaction_id = ?1)`
-  )
-    .bind(id)
-    .all<TransactionRow>();
-
-  const rowsToReverse = [existing, ...linkedRows].filter((row) => row.is_active === 1);
+  const rowsToReverse = family.filter((row) => row.is_active === 1);
   const rebuildFrom = Math.min(existing.date, ...rowsToReverse.map((row) => row.date));
   const balanceOps: BalanceOp[] = rowsToReverse.flatMap((row) =>
     transactionBalanceOps(toBalanceRow(row, row.amount), -1)
   );
 
-  const statements: D1PreparedStatement[] = [];
+  const statements: D1PreparedStatement[] = [guard];
+  if (existing.parent_transaction_id !== null) {
+    statements.push(parentNotReturnedGuard(c.env.DB, existing.parent_transaction_id));
+  }
   for (const op of mergeBalanceOps(balanceOps)) {
     statements.push(adjustBalanceStatement(c.env.DB, op));
+  }
+
+  // Before a hard delete clears the links.
+  if (existing.is_active === 1) {
+    statements.push(reopenRowsStatement(c.env.DB, PAID_BY, id, actor?.id ?? null));
   }
 
   // A settled return already lowered a card payment, so undoing it makes the
   // purchase owed again.
   if (existing.return_of_transaction_id !== null && existing.is_active === 1 && existing.paid_status === 'paid') {
-    statements.push(
-      c.env.DB.prepare(
-        `UPDATE transactions
-         SET paid_status = 'settle',
-             payment_transaction_id = NULL,
-             updated_by = ?,
-             updated_at = unixepoch()
-         WHERE id = ? AND account_id IN (SELECT id FROM accounts WHERE type = 'credit_card')`
-      ).bind(actor?.id ?? null, existing.return_of_transaction_id)
-    );
+    statements.push(reopenRowsStatement(
+      c.env.DB,
+      "id = ?1 AND account_id IN (SELECT id FROM accounts WHERE type = 'credit_card')",
+      existing.return_of_transaction_id,
+      actor?.id ?? null
+    ));
   }
 
   if (hard) {
@@ -1393,8 +1437,8 @@ app.delete('/:id', async (c) => {
            deleted_by = ?,
            deleted_at = unixepoch(),
            updated_at = unixepoch()
-       WHERE is_active = 1 AND id IN (${inPlaceholders([id, ...linkedRows])})`
-    ).bind(actor?.id ?? null, actor?.id ?? null, id, ...linkedRows.map((row) => row.id))
+       WHERE is_active = 1 AND id IN ${JSON_LIST}`
+    ).bind(actor?.id ?? null, actor?.id ?? null, JSON.stringify(family.map((row) => row.id)))
   );
 
   await c.env.DB.batch(statements);
@@ -1418,6 +1462,9 @@ app.patch('/:id/pay', async (c) => {
   if (!existing) {
     return c.json({ error: 'Not found' }, 404);
   }
+
+  const forbidden = await requireAccountAccess(c, existing.account_id);
+  if (forbidden) return forbidden;
 
   if (existing.paid_status === 'paid') {
     return c.json({ error: 'already paid' }, 409);

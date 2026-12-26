@@ -1,9 +1,6 @@
 import { SELF } from 'cloudflare:test';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { resetAndSeedTestAccounts, TEST_ACCOUNT_IDS } from './fixtures';
-
-const AUTH = { Authorization: 'Bearer test-token' };
-const JSON_HEADERS = { ...AUTH, 'Content-Type': 'application/json' };
+import { balance, expectReconciled, get, JSON_HEADERS, resetAndSeedTestAccounts, send, TEST_ACCOUNT_IDS } from './fixtures';
 
 const unix = (iso: string) => Math.floor(new Date(iso).getTime() / 1000);
 const JAN = unix('2026-01-15T00:00:00Z');
@@ -35,18 +32,6 @@ type TxRow = {
 
 const { bankPrimary, bankSecondary, creditCard } = TEST_ACCOUNT_IDS;
 
-function send(method: string, path: string, body?: unknown, headers: Record<string, string> = JSON_HEADERS) {
-  return SELF.fetch(`https://example.com${path}`, {
-    method,
-    headers,
-    body: body === undefined ? undefined : JSON.stringify(body),
-  });
-}
-
-async function get<T>(path: string): Promise<T> {
-  return (await (await send('GET', path)).json()) as T;
-}
-
 async function create(body: Record<string, unknown>): Promise<TxRow[]> {
   const res = await send('POST', '/transactions', { date: JAN, account_id: bankPrimary, ...body });
   expect(res.status).toBe(201);
@@ -73,19 +58,12 @@ async function returnOk(id: string, date = FEB): Promise<TxRow> {
   return (await res.json()) as TxRow;
 }
 
-const balance = async (id: string) => (await get<{ balance: number }>(`/accounts/${id}`)).balance;
 const listActive = () => get<TxRow[]>('/transactions');
 
 async function month(key: string) {
   const rows = await get<Array<{ month_key: string; income: number; expense: number }>>('/balances');
   const row = rows.find((item) => item.month_key === key);
   return { income: row?.income ?? 0, expense: row?.expense ?? 0 };
-}
-
-async function expectLedgerMatchesBalances() {
-  const rows = await get<Array<{ id: string; difference: number }>>('/accounts/reconcile');
-  expect(rows).toHaveLength(Object.keys(TEST_ACCOUNT_IDS).length);
-  expect(rows.filter((row) => row.difference !== 0)).toEqual([]);
 }
 
 describe('POST /transactions/:id/return', () => {
@@ -115,7 +93,7 @@ describe('POST /transactions/:id/return', () => {
     expect(await balance(bankPrimary)).toBe(0);
     expect(await month('2026-01')).toEqual({ income: 0, expense: 50000 });
     expect(await month('2026-02')).toEqual({ income: 0, expense: -50000 });
-    await expectLedgerMatchesBalances();
+    await expectReconciled();
 
     const reloaded = await get<TxRow>(`/transactions/${original.id}`);
     expect(reloaded).toMatchObject({ amount: 50000, is_active: 1, returned_by_transaction_id: returned.id });
@@ -142,7 +120,7 @@ describe('POST /transactions/:id/return', () => {
 
     expect(await balance(bankPrimary)).toBe(0);
     expect(await balance(bankSecondary)).toBe(0);
-    await expectLedgerMatchesBalances();
+    await expectReconciled();
   });
 
   it('keeps a credit card return pending so it reduces the next card payment', async () => {
@@ -202,7 +180,7 @@ describe('POST /transactions/:id/return', () => {
 
     expect((await pay([purchase.id])).status).toBe(201);
     expect(await balance(creditCard)).toBe(0);
-    await expectLedgerMatchesBalances();
+    await expectReconciled();
   });
 
   it('keeps a paid card purchase paid when its pending return is deleted', async () => {
@@ -279,7 +257,7 @@ describe('POST /transactions/:id/return', () => {
 
     await returnOk(main.id);
     expect(await balance(bankPrimary)).toBe(0);
-    await expectLedgerMatchesBalances();
+    await expectReconciled();
   });
 
   it.each([['soft', ''], ['hard', '?hard=true']])('%s-deleting the original also removes its return', async (_label, query) => {
@@ -292,7 +270,7 @@ describe('POST /transactions/:id/return', () => {
     expect(await balance(bankSecondary)).toBe(0);
     expect(await month('2026-01')).toEqual({ income: 0, expense: 0 });
     expect(await month('2026-02')).toEqual({ income: 0, expense: 0 });
-    await expectLedgerMatchesBalances();
+    await expectReconciled();
   });
 
   it('locks mirrored fields on both sides but keeps date and note editable', async () => {
@@ -325,7 +303,7 @@ describe('POST /transactions/:id/return', () => {
 
     expect((await send('PUT', `/transactions/${fee.id}`, { amount: 5 })).status).toBe(409);
     expect((await send('DELETE', `/transactions/${fee.id}`)).status).toBe(409);
-    await expectLedgerMatchesBalances();
+    await expectReconciled();
   });
 
   it('ignores the refill of a returned purchase in the forecast until the return is deleted', async () => {
@@ -352,7 +330,7 @@ describe('POST /transactions/:id/return', () => {
     form.set('account_id', bankPrimary);
     form.set('date', String(JAN));
     form.set('file', new File(['amount,description\n20000,Snack\n5000,Teh'], 'returns.csv', { type: 'text/csv' }));
-    const parseRes = await SELF.fetch('https://example.com/transactions/import-csv/parse', { method: 'POST', headers: AUTH, body: form });
+    const parseRes = await SELF.fetch('https://example.com/transactions/import-csv/parse', { method: 'POST', headers: { Authorization: JSON_HEADERS.Authorization }, body: form });
     const draft = (await parseRes.json()) as { file_hash: string; file_name: string; draft_items: Array<Record<string, unknown>> };
     const commitRes = await send('POST', '/transactions/import-csv/commit', {
       account_id: bankPrimary,
@@ -372,6 +350,6 @@ describe('POST /transactions/:id/return', () => {
     expect(await res.json()).toMatchObject({ transactions_removed: 2 });
     expect(await listActive()).toEqual([]);
     expect(await balance(bankPrimary)).toBe(0);
-    await expectLedgerMatchesBalances();
+    await expectReconciled();
   });
 });

@@ -3,8 +3,9 @@ import { getCurrentUser, type Bindings } from '../middleware/auth';
 import { requireAdmin, requireNonReimbursement } from '../lib/access';
 import { adjustBalanceStatement, transactionBalanceOps } from '../lib/balance';
 import { LIABILITY_ACCOUNT_TYPES } from '../lib/constants';
-import { applyActiveToggleFields, inPlaceholders, softDeleteStatement } from '../lib/db';
+import { applyActiveToggleFields, JSON_LIST, softDeleteStatement } from '../lib/db';
 import { rebuildMonthlyBalancesFrom } from '../lib/month-balance';
+import { guardStatement, readTransactionsWithGuard } from '../lib/stale-guard';
 import { parseAnchorMonth, statementWindowForOffset } from '../lib/statement-window';
 import { accountCreate, accountPaymentCreate, accountUpdate } from '../lib/validation';
 
@@ -201,13 +202,12 @@ app.post('/:id/payments', async (c) => {
   }
 
   const uniqueIds = [...new Set(body.transaction_ids)];
-  const placeholders = inPlaceholders(uniqueIds);
-  const { results } = await c.env.DB.prepare(
-    `SELECT * FROM transactions WHERE id IN (${placeholders})`
-  )
-    .bind(...uniqueIds)
-    .all<TransactionRow>();
-  const transactions = results ?? [];
+  const idList = JSON.stringify(uniqueIds);
+  const { rows: transactions, guard } = await readTransactionsWithGuard<TransactionRow>(
+    c.env.DB,
+    'id IN (SELECT value FROM json_each(?1))',
+    idList
+  );
   if (transactions.length !== uniqueIds.length) {
     return c.json({ error: 'one or more transactions were not found' }, 400);
   }
@@ -237,18 +237,28 @@ app.post('/:id/payments', async (c) => {
     }
   }
 
-  const paymentAmount = transactions.reduce((sum, transaction) => sum + transaction.amount, 0);
+  // Income on the card, such as cashback, lowers what is owed.
+  // Rounded, because adding decimals such as 0.1 and 0.7 leaves a tiny rest.
+  const paymentAmount = Math.round(100 * transactions.reduce(
+    (sum, transaction) => sum + (transaction.type === 'income' ? -transaction.amount : transaction.amount),
+    0
+  )) / 100;
+  if (paymentAmount < 0) {
+    return c.json({ error: 'selected transactions add up to a credit; include purchases to pay' }, 400);
+  }
+
+  const settleStatement = (paymentId: string | null) => c.env.DB.prepare(
+    `UPDATE transactions
+     SET paid_status = 'paid',
+         payment_transaction_id = ?,
+         updated_by = ?,
+         updated_at = unixepoch()
+     WHERE id IN ${JSON_LIST}`
+  ).bind(paymentId, actor?.id ?? null, idList);
+
   if (paymentAmount === 0) {
-    // Purchases and their returns cancel out: settle them without moving money.
-    await c.env.DB.prepare(
-      `UPDATE transactions
-       SET paid_status = 'paid',
-           updated_by = ?,
-           updated_at = unixepoch()
-       WHERE id IN (${placeholders})`
-    )
-      .bind(actor?.id ?? null, ...uniqueIds)
-      .run();
+    // Purchases and their returns or cashback cancel out: settle them without moving money.
+    await c.env.DB.batch([guard, settleStatement(null)]);
     return c.json({ payment: null, settled_transaction_ids: uniqueIds, total_amount: 0 }, 201);
   }
 
@@ -256,6 +266,7 @@ app.post('/:id/payments', async (c) => {
   const paymentDate = Math.floor(Date.now() / 1000);
   const paymentNote = `Credit card payment to ${creditCard.name}`;
   const statements: D1PreparedStatement[] = [
+    guard,
     c.env.DB.prepare(
       `INSERT INTO transactions
         (id, date, account_id, category_id, amount, note, type, transfer_to, fee, source, paid_status, recurring_group_id, recurring_mode, installment_index, installment_total, parent_transaction_id, payment_transaction_id, created_by, updated_by)
@@ -271,14 +282,7 @@ app.post('/:id/payments', async (c) => {
       actor?.id ?? null,
       actor?.id ?? null
     ),
-    c.env.DB.prepare(
-      `UPDATE transactions
-       SET paid_status = 'paid',
-           payment_transaction_id = ?,
-           updated_by = ?,
-           updated_at = unixepoch()
-       WHERE id IN (${placeholders})`
-    ).bind(paymentId, actor?.id ?? null, ...uniqueIds),
+    settleStatement(paymentId),
   ];
 
   for (const op of transactionBalanceOps(
@@ -499,13 +503,25 @@ app.put('/:id', async (c) => {
     applyActiveToggleFields(fields, values, body.is_active, actor?.id ?? null);
   }
 
-  await c.env.DB.prepare(
-    `UPDATE accounts
-     SET ${[...fields, 'updated_by = ?', 'updated_at = unixepoch()'].join(', ')}
-     WHERE id = ?`
-  )
-    .bind(...values, actor?.id ?? null, id)
-    .run();
+  const statements: D1PreparedStatement[] = [
+    c.env.DB.prepare(
+      `UPDATE accounts
+       SET ${[...fields, 'updated_by = ?', 'updated_at = unixepoch()'].join(', ')}
+       WHERE id = ?`
+    ).bind(...values, actor?.id ?? null, id),
+  ];
+  let rebuildFrom: number | null = null;
+
+  const countsTransfers = body.count_transfer_as_expense;
+  if (countsTransfers !== undefined && (countsTransfers ? 1 : 0) !== existing.count_transfer_as_expense) {
+    // Past transfers into this account start or stop counting as expenses.
+    const earliest = await c.env.DB.prepare(
+      'SELECT MIN(date) AS date FROM transactions WHERE transfer_to = ? AND is_active = 1'
+    )
+      .bind(id)
+      .first<{ date: number | null }>();
+    rebuildFrom = earliest?.date ?? null;
+  }
 
   if (targetBalance !== undefined && balanceDelta !== 0) {
     const adjustmentType = balanceDelta > 0 ? 'income' : 'expense';
@@ -517,7 +533,8 @@ app.put('/:id', async (c) => {
         : ACCOUNT_ADJUSTMENT_EXPENSE_CATEGORY_ID;
     const paidStatus = existing.type === 'credit_card' ? 'settle' : 'paid';
 
-    const statements: D1PreparedStatement[] = [
+    statements.unshift(guardStatement(c.env.DB, '(SELECT balance FROM accounts WHERE id = ?1) = ?2', id, currentBalance));
+    statements.push(
       c.env.DB.prepare(
         `INSERT INTO transactions
           (id, date, account_id, category_id, amount, note, type, transfer_to, fee, source, paid_status, recurring_group_id, recurring_mode, installment_index, installment_total, parent_transaction_id, created_by, updated_by)
@@ -533,8 +550,8 @@ app.put('/:id', async (c) => {
         paidStatus,
         actor?.id ?? null,
         actor?.id ?? null
-      ),
-    ];
+      )
+    );
 
     for (const op of transactionBalanceOps(
       { account_id: id, transfer_to: null, type: adjustmentType, amount: adjustmentAmount },
@@ -542,9 +559,12 @@ app.put('/:id', async (c) => {
     )) {
       statements.push(adjustBalanceStatement(c.env.DB, op));
     }
+    rebuildFrom = Math.min(rebuildFrom ?? adjustmentDate, adjustmentDate);
+  }
 
-    await c.env.DB.batch(statements);
-    await rebuildMonthlyBalancesFrom(c.env.DB, adjustmentDate, actor?.id ?? null);
+  await c.env.DB.batch(statements);
+  if (rebuildFrom !== null) {
+    await rebuildMonthlyBalancesFrom(c.env.DB, rebuildFrom, actor?.id ?? null);
   }
 
   const row = await c.env.DB.prepare(`${SELECT_WITH_BALANCE} WHERE a.id = ?`).bind(id).first();

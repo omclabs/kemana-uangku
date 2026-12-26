@@ -1,14 +1,5 @@
-import { signedFmt, cellFmt, totalFmt } from '../../lib/format';
-import { trimCompactDecimals } from '../../lib/format';
+import { cellFmt, chartLabel, signedFmt, totalFmt } from '../../lib/format';
 import { WEEKDAYS } from '../../lib/dateUtils';
-
-function chartLabel(value: number): string {
-  const abs = Math.abs(value);
-  const minus = Math.round(value) < 0 ? '-' : '';
-  if (abs >= 1_000_000) return `${minus}${trimCompactDecimals(abs / 1_000_000, 1)} jt`;
-  if (abs >= 1_000) return `${minus}${Math.round(abs / 1_000)} rb`;
-  return `${minus}${Math.round(abs)}`;
-}
 
 export interface MonthStat {
   year: number;

@@ -10,7 +10,6 @@ export type Bindings = {
   APP_VERSION?: string;
   COMMIT_SHA?: string;
   DEPLOYED_AT?: string;
-  RATE_LIMIT_KV?: KVNamespace;
 };
 
 export type Role = 'admin' | 'user' | 'reimbursement';

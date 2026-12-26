@@ -1,4 +1,5 @@
-import { env } from 'cloudflare:test';
+import { SELF, env } from 'cloudflare:test';
+import { expect } from 'vitest';
 
 export const TEST_ACCOUNT_IDS = {
   bankPrimary: 'acc-bank-bca',
@@ -47,4 +48,29 @@ export async function seedTestAccounts() {
 export async function resetAndSeedTestAccounts() {
   await resetFinanceData();
   await seedTestAccounts();
+}
+
+export const JSON_HEADERS = { Authorization: 'Bearer test-token', 'Content-Type': 'application/json' };
+
+export function send(method: string, path: string, body?: unknown, headers: Record<string, string> = JSON_HEADERS) {
+  return SELF.fetch(`https://example.com${path}`, {
+    method,
+    headers,
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+}
+
+export async function get<T>(path: string): Promise<T> {
+  return (await (await send('GET', path)).json()) as T;
+}
+
+export async function balance(id: string): Promise<number> {
+  return (await get<{ balance: number }>(`/accounts/${id}`)).balance;
+}
+
+// Every account must equal the sum of its transactions.
+export async function expectReconciled() {
+  const rows = await get<Array<{ name: string; difference: number }>>('/accounts/reconcile');
+  expect(rows.length).toBeGreaterThanOrEqual(Object.keys(TEST_ACCOUNT_IDS).length);
+  for (const row of rows) expect(row, row.name).toMatchObject({ difference: 0 });
 }

@@ -4,7 +4,7 @@ import PageContainer from '../components/PageContainer';
 import { ApiError, apiFetch, getUser } from '../lib/api';
 import CategoryBadge from '../components/CategoryBadge';
 import { ChevronLeftIcon, ChevronRightIcon, EyeIcon } from '../components/compactIcons';
-import { isInflow, maskAmount, trimCompactDecimals } from '../lib/format';
+import { clampPct, isInflow, maskAmount, trimCompactDecimals } from '../lib/format';
 import { useTheme } from '../lib/theme';
 import { useAmountVisibility } from '../lib/amountVisibility';
 import { buildHeadline, monthKeyOf, pctChange, previousMonthKey, summarizeMonth } from '../lib/monthSummary';
@@ -219,7 +219,7 @@ export default function Dashboard() {
   const totalBudget = budgetMonth?.total_budget ?? categories
     .filter((category) => category.type === 'expense' && category.is_active === 1)
     .reduce((sum, category) => sum + category.budget_monthly, 0);
-  const budgetUsagePct = totalBudget > 0 ? Math.min(Math.max((expense / totalBudget) * 100, 0), 100) : 0;
+  const budgetUsagePct = totalBudget > 0 ? clampPct((expense / totalBudget) * 100) : 0;
   const budgetDelta = totalBudget - expense;
   const categorySummaries = categoryTransactions
     .reduce<Array<{ key: string; id: string | null; name: string; total: number; type: 'income' | 'expense' }>>((groups, transaction) => {
@@ -489,12 +489,12 @@ export default function Dashboard() {
                         aria-label="Anggaran terpakai"
                         aria-valuemin={0}
                         aria-valuemax={100}
-                        aria-valuenow={Math.min(Math.max(Math.round(lastBudgetUsedPct), 0), 100)}
+                        aria-valuenow={clampPct(Math.round(lastBudgetUsedPct))}
                         className="mt-1.5 h-2.5 overflow-hidden rounded-full bg-surface-2"
                       >
                         <div
                           className={`h-full rounded-full ${lastBudgetUsedPct > 100 ? 'bg-expense' : 'bg-accent'}`}
-                          style={{ width: `${Math.min(Math.max(lastBudgetUsedPct, 0), 100)}%` }}
+                          style={{ width: `${clampPct(lastBudgetUsedPct)}%` }}
                         />
                       </div>
                     </div>
@@ -670,7 +670,7 @@ export default function Dashboard() {
                   const barColor = hasBudget
                     ? (overBudget ? 'var(--expense)' : 'var(--income)')
                     : group.type === 'income' ? 'var(--income)' : 'var(--expense)';
-                  const barPct = hasBudget ? Math.min(Math.max((group.total / categoryBudget) * 100, 0), 100) : 0;
+                  const barPct = hasBudget ? clampPct((group.total / categoryBudget) * 100) : 0;
                   const body = (
                     <>
                       <div className="flex items-center gap-3">

@@ -31,6 +31,18 @@ export function trimCompactDecimals(value: number, digits: number): string {
     .replace('.', ',');
 }
 
+export function chartLabel(value: number): string {
+  const abs = Math.abs(value);
+  const minus = Math.round(value) < 0 ? '-' : '';
+  if (abs >= 1_000_000) return `${minus}${trimCompactDecimals(abs / 1_000_000, 1)} jt`;
+  if (abs >= 1_000) return `${minus}${Math.round(abs / 1_000)} rb`;
+  return `${minus}${Math.round(abs)}`;
+}
+
+export function clampPct(value: number): number {
+  return Math.min(Math.max(value, 0), 100);
+}
+
 export function truncateNote(note: string | null | undefined, limit = 60): string {
   const firstLine = (note ?? '').split('\n')[0] ?? '';
   return firstLine.length > limit ? `${firstLine.slice(0, limit).trimEnd()}…` : firstLine;

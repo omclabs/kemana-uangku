@@ -2,19 +2,11 @@ import { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import CategoryBadge from '../../components/CategoryBadge';
 import { ApiError, apiFetch } from '../../lib/api';
-import { isInflow, statFmt, totalFmt, trimCompactDecimals, truncateNote } from '../../lib/format';
+import { chartLabel, isInflow, statFmt, totalFmt, truncateNote } from '../../lib/format';
 import ReturnBadge from '../../components/ReturnBadge';
 import PageContainer from '../../components/PageContainer';
 import { ChevronLeftIcon, ChevronRightIcon } from '../../components/compactIcons';
 import type { Account, Category, Transaction } from '../../lib/types';
-
-function chartLabel(value: number): string {
-  const abs = Math.abs(value);
-  const minus = Math.round(value) < 0 ? '-' : '';
-  if (abs >= 1_000_000) return `${minus}${trimCompactDecimals(abs / 1_000_000, 1)} jt`;
-  if (abs >= 1_000) return `${minus}${Math.round(abs / 1_000)} rb`;
-  return `${minus}${Math.round(abs)}`;
-}
 
 interface MonthStat {
   year: number;
