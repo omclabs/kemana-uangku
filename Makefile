@@ -5,6 +5,7 @@
 	deploy-db-backup deploy-api-migrate deploy-api deploy-api-secret deploy-api-origins \
 	deploy-web deploy-web-preview deploy-all \
 	backup-db-prod restore-db-local \
+	prodcopy-load prodcopy-up prodcopy-down prodcopy-clean \
 	dbbackup-install dbbackup-build dbbackup-test deploy-dbbackup dbbackup-secrets
 
 API_DIR := api
@@ -46,6 +47,19 @@ build: ## Build the api and web Docker images
 
 clean: ## Stop and remove containers + the node_modules volumes (D1 data is bind-mounted and untouched)
 	docker compose down -v
+
+prodcopy-load: ## Load the newest backup (or FILE=backups/x.sql) into a separate local copy of the live data
+	./scripts/db-load-prodcopy.sh $(FILE)
+
+prodcopy-up: ## Test this code on that copy: web on :5788, api on :8788 (applies new migrations first)
+	docker compose -f docker-compose.prodcopy.yml up --build -d
+
+prodcopy-down: ## Stop the copy, keep its data
+	docker compose -f docker-compose.prodcopy.yml down
+
+prodcopy-clean: ## Stop the copy and delete its data and volumes
+	docker compose -f docker-compose.prodcopy.yml down -v
+	rm -rf .prodcopy
 
 api-install: ## Install api dependencies on the host
 	$(MAKE) -C api install

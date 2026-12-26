@@ -174,6 +174,18 @@ make restore-local  # or `make restore-db-local` from the repo root — lets you
 
 `restore-local` fully replaces the local database's schema and data with the chosen backup — any existing local data is lost. It never touches production; only `backup-prod` talks to the remote D1 database.
 
+### Rehearse a deploy on live data
+
+From the repo root:
+
+```bash
+make deploy-db-backup   # read-only export of production into backups/
+make prodcopy-load      # newest backup into .prodcopy/, or FILE=backups/x.sql
+make prodcopy-up        # web on http://localhost:5788, api on :8788
+```
+
+The API container applies new migrations on start, as a deploy would. The copy has its own database, containers and ports, so the normal local database is untouched. It holds real data and is only reachable from this computer; log in with the live username and password. `make prodcopy-down` stops it, `make prodcopy-clean` also deletes the copy.
+
 Local `.wrangler/` data is only for development and is unrelated to the remote D1 database. Account balance edits create adjustment transactions, so production troubleshooting should check the `transactions` ledger, not only the `accounts` table.
 
 ## Structure

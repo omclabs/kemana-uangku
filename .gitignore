@@ -15,6 +15,7 @@ workers/dbbackup/wrangler.toml
 workers/dbbackup/.dev.vars
 
 backups
+.prodcopy
 .tmp-home
 
 docs
