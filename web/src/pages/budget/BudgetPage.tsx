@@ -1,276 +1,305 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
+import Button from '../../components/Button';
+import { ChevronLeftIcon, ChevronRightIcon } from '../../components/compactIcons';
 import PageContainer from '../../components/PageContainer';
 import PageHeader from '../../components/PageHeader';
-import CategoryBudgetYear from './CategoryBudgetYear';
-import { ChevronLeftIcon, ChevronRightIcon } from '../../components/compactIcons';
 import { ApiError, apiFetch } from '../../lib/api';
-import { useCategoryList } from '../../lib/useCategoryList';
-import CategoryBadge from '../../components/CategoryBadge';
-import type { BudgetItem, BudgetMonth } from '../../lib/types';
+import { buildBudgetGroups, spentIn, type BudgetGroup, type BudgetLine } from '../../lib/budget';
+import { clampPct, totalFmt } from '../../lib/format';
+import { expensesInMonth, monthKeyOf, previousMonthKey, spentByCategory } from '../../lib/monthSummary';
+import type { Account, BudgetMonth, Category, Transaction } from '../../lib/types';
+import BudgetEditDialog, { type BudgetSuggestion } from './BudgetEditDialog';
+import BudgetGroupCard from './BudgetGroupCard';
+import CategoryBudgetYear from './CategoryBudgetYear';
 
-function CalcIcon() {
-  return (
-    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-      <rect x="4" y="2" width="16" height="20" rx="2" />
-      <path d="M8 6h8M8 10h8M8 14h4M8 18h2" />
-    </svg>
-  );
+const HISTORY_MONTHS = 3;
+
+function monthTitle(key: string): string {
+  const [year, month] = key.split('-').map(Number);
+  return new Date(year, month - 1, 1).toLocaleDateString('id-ID', { month: 'long', year: 'numeric' });
 }
 
-const idr = new Intl.NumberFormat('id-ID', {
-  style: 'currency',
-  currency: 'IDR',
-  maximumFractionDigits: 0,
-});
-
-function monthInputValue(date = new Date()): string {
-  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`;
+// Days left including today; null when the month is not the current one.
+function daysLeftIn(key: string): number | null {
+  const today = new Date();
+  if (monthKeyOf(today) !== key) return null;
+  return new Date(today.getFullYear(), today.getMonth() + 1, 0).getDate() - today.getDate() + 1;
 }
 
-function shiftMonth(value: string, delta: number): string {
-  const [y, m] = value.split('-').map(Number);
-  return monthInputValue(new Date(y, m - 1 + delta, 1));
-}
-
-function monthTitle(value: string): string {
-  const [y, m] = value.split('-').map(Number);
-  return new Date(y, m - 1, 1).toLocaleDateString('id-ID', { month: 'long', year: 'numeric' });
-}
-
-const plainNumber = new Intl.NumberFormat('id-ID');
-
-function buildTotalAmounts(items: BudgetItem[]): Map<string, number> {
-  const ownById = new Map(items.map((item) => [item.category_id, item.own_amount]));
-  const childrenByParent = new Map<string, BudgetItem[]>();
-
-  for (const item of items) {
-    if (!item.parent_id) continue;
-    const children = childrenByParent.get(item.parent_id) ?? [];
-    children.push(item);
-    childrenByParent.set(item.parent_id, children);
-  }
-
-  const totals = new Map<string, number>();
-  for (const item of items) {
-    const childTotal = (childrenByParent.get(item.category_id) ?? []).reduce(
-      (sum, child) => sum + (ownById.get(child.category_id) ?? 0),
-      0
-    );
-    totals.set(item.category_id, (ownById.get(item.category_id) ?? 0) + childTotal);
-  }
-
-  return totals;
+function monthFromQuery(value: string | null): string {
+  return value !== null && /^\d{4}-(0[1-9]|1[0-2])$/.test(value) ? value : monthKeyOf(new Date());
 }
 
 export default function BudgetPage() {
-  const [selectedMonth, setSelectedMonth] = useState(monthInputValue());
-  const [items, setItems] = useState<BudgetItem[]>([]);
-  const categories = useCategoryList();
-  const [loading, setLoading] = useState(true);
-  const [saving, setSaving] = useState(false);
+  const [searchParams, setSearchParams] = useSearchParams();
+  const month = useMemo(() => monthFromQuery(searchParams.get('month')), [searchParams]);
+  const [loadedBudget, setBudget] = useState<BudgetMonth | null>(null);
+  const [previousBudget, setPreviousBudget] = useState<BudgetMonth | null>(null);
+  const [ledger, setLedger] = useState<{ transactions: Transaction[]; flaggedAccountIds: Set<string>; categories: Category[] } | null>(null);
+  // Kept apart from `error`: the ledger is loaded once, so changing month must not hide this.
+  const [ledgerError, setLedgerError] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [activeBudgetCategoryId, setActiveBudgetCategoryId] = useState<string | null>(null);
+  const [reloadCount, setReloadCount] = useState(0);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [copying, setCopying] = useState(false);
+  const [editing, setEditing] = useState<BudgetLine | null>(null);
+  const [yearFor, setYearFor] = useState<BudgetLine | null>(null);
+  const [openGroups, setOpenGroups] = useState<ReadonlySet<string>>(new Set());
+  const savedGroupId = useRef<string | null>(null);
+  const previousMonth = previousMonthKey(month);
+  // A slow answer for another month must not show up under this one.
+  const budget = loadedBudget?.month_key === month ? loadedBudget : null;
 
-  function reloadItems() {
+  useEffect(() => {
     let cancelled = false;
-
-    apiFetch<BudgetMonth>(`/budgets?month=${selectedMonth}`)
-      .then((budgetMonth) => {
+    Promise.all([
+      apiFetch<Transaction[]>('/transactions'),
+      apiFetch<Account[]>('/accounts?include_inactive=true'),
+      apiFetch<Category[]>('/categories?include_inactive=true'),
+    ])
+      .then(([transactions, accounts, categories]) => {
         if (cancelled) return;
-        setItems(budgetMonth.items);
+        setLedger({
+          transactions,
+          categories,
+          flaggedAccountIds: new Set(accounts.filter((account) => account.count_transfer_as_expense === 1).map((account) => account.id)),
+        });
       })
       .catch((err) => {
-        if (!cancelled) {
-          setError(err instanceof ApiError ? err.message : 'Gagal memuat anggaran');
-        }
+        if (!cancelled) setLedgerError(err instanceof ApiError ? err.message : 'Gagal memuat transaksi. Muat ulang halaman ini.');
+      });
+    return () => { cancelled = true; };
+  }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+    Promise.all([apiFetch<BudgetMonth>(`/budgets?month=${month}`), apiFetch<BudgetMonth>(`/budgets?month=${previousMonth}`)])
+      .then(([current, previous]) => {
+        if (cancelled) return;
+        setBudget(current);
+        setPreviousBudget(previous);
+        setError(null);
       })
-      .finally(() => {
-        if (!cancelled) setLoading(false);
+      .catch((err) => {
+        if (!cancelled) setError(err instanceof ApiError ? err.message : 'Gagal memuat anggaran. Muat ulang halaman ini.');
       });
+    return () => { cancelled = true; };
+  }, [month, previousMonth, reloadCount]);
 
-    return () => {
-      cancelled = true;
-    };
+  const reloadBudgets = () => setReloadCount((count) => count + 1);
+
+  const groups = useMemo(() => (
+    budget && ledger
+      ? buildBudgetGroups(budget.items, ledger.categories, spentByCategory(ledger.transactions, ledger.flaggedAccountIds, month))
+      : []
+  ), [budget, ledger, month]);
+
+  // The months before this one, newest first, for the suggestions in the edit dialog.
+  const history = useMemo(() => {
+    if (!ledger) return [];
+    return Array.from({ length: HISTORY_MONTHS }, (_, index) =>
+      spentByCategory(ledger.transactions, ledger.flaggedAccountIds, previousMonthKey(month, index + 1)));
+  }, [ledger, month]);
+
+  // A saved group can move to another section, which remounts it: bring it back into view and focus.
+  useEffect(() => {
+    if (savedGroupId.current === null) return;
+    const card = document.getElementById(`budget-${savedGroupId.current}`);
+    card?.scrollIntoView({ block: 'nearest' });
+    if (document.activeElement === document.body) card?.querySelector('button')?.focus({ preventScroll: true });
+    savedGroupId.current = null;
+  }, [groups]);
+
+  // Most used first, so what needs attention is on top.
+  const budgeted = groups.filter((group) => group.budget > 0).sort((a, b) => b.spent / b.budget - a.spent / a.budget);
+  const unbudgeted = groups.filter((group) => group.budget <= 0).sort((a, b) => b.uncovered - a.uncovered || a.name.localeCompare(b.name));
+  const totalBudget = budgeted.reduce((sum, group) => sum + group.budget, 0);
+  const totalSpent = budgeted.reduce((sum, group) => sum + group.spent, 0);
+  const unbudgetedSpent = unbudgeted.reduce((sum, group) => sum + group.uncovered, 0);
+  const remaining = totalBudget - totalSpent;
+  const daysLeft = daysLeftIn(month);
+  const copyable = (previousBudget?.month_key === previousMonth ? previousBudget.items : []).filter((item) => item.own_amount > 0);
+  const shownError = ledgerError ?? error;
+  const loading = !shownError && (!budget || !ledger);
+
+  function changeMonth(delta: number) {
+    setError(null);
+    setNotice(null);
+    setSearchParams({ month: previousMonthKey(month, -delta) }, { replace: true });
   }
 
-  useEffect(reloadItems, [selectedMonth]);
+  function transactionsFor(line: BudgetLine): Transaction[] {
+    if (!ledger) return [];
+    return expensesInMonth(ledger.transactions, ledger.flaggedAccountIds, month)
+      .filter((transaction) => transaction.category_id !== null && line.categoryIds.includes(transaction.category_id));
+  }
 
+  function suggestionsFor(line: BudgetLine): BudgetSuggestion[] {
+    const totals = history.map((spent) => spentIn(line.categoryIds, spent));
+    const lastMonth = Math.round(totals[0] ?? 0);
+    const average = Math.round(totals.reduce((sum, total) => sum + total, 0) / HISTORY_MONTHS);
+    return [
+      { label: 'Bulan lalu', amount: lastMonth },
+      { label: `Rata-rata ${HISTORY_MONTHS} bulan`, amount: average },
+    ].filter((item, index, all) => item.amount > 0 && all.findIndex((other) => other.amount === item.amount) === index);
+  }
 
-  const totalsById = useMemo(() => buildTotalAmounts(items), [items]);
-  const topLevelItems = useMemo(
-    () => items.filter((item) => item.parent_id === null),
-    [items]
-  );
-  const childrenByParent = useMemo(() => {
-    const map = new Map<string, BudgetItem[]>();
-    for (const item of items) {
-      if (!item.parent_id) continue;
-      const children = map.get(item.parent_id) ?? [];
-      children.push(item);
-      map.set(item.parent_id, children);
-    }
-    return map;
-  }, [items]);
-
-  const totalBudget = topLevelItems.reduce(
-    (sum, item) => sum + (totalsById.get(item.category_id) ?? item.own_amount),
-    0
-  );
-
-  async function handleSave() {
-    setSaving(true);
+  async function copyPreviousMonth() {
+    setCopying(true);
     setError(null);
-
     try {
-      const response = await apiFetch<BudgetMonth>(`/budgets/${selectedMonth}`, {
+      await apiFetch(`/budgets/${month}`, {
         method: 'PUT',
-        body: JSON.stringify({
-          items: items.map((item) => ({
-            category_id: item.category_id,
-            amount: item.own_amount,
-          })),
-        }),
+        body: JSON.stringify({ items: copyable.map((item) => ({ category_id: item.category_id, amount: item.own_amount })) }),
       });
-      setItems(response.items);
+      reloadBudgets();
+      setNotice(`Anggaran ${monthTitle(previousMonth)} disalin ke ${monthTitle(month)}`);
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : 'Gagal menyimpan anggaran');
+      setError(err instanceof ApiError ? err.message : 'Gagal menyalin anggaran. Coba lagi.');
     } finally {
-      setSaving(false);
+      setCopying(false);
     }
   }
 
-  function handleMonthChange(nextMonth: string) {
-    setLoading(true);
-    setError(null);
-    setSelectedMonth(nextMonth);
+  function toggleGroup(groupId: string) {
+    setOpenGroups((current) => {
+      const next = new Set(current);
+      if (!next.delete(groupId)) next.add(groupId);
+      return next;
+    });
   }
 
-  const stepBtn =
-    'flex h-9 w-9 cursor-pointer items-center justify-center rounded-lg text-muted transition-colors hover:bg-surface-2 hover:text-ink';
-  const amountBtn =
-    'flex min-h-11 w-full cursor-pointer items-center justify-end gap-2 rounded-xl border border-line px-3 text-sm font-bold tabular-nums text-ink transition-colors hover:border-accent';
+  function handleSaved(line: BudgetLine, message: string) {
+    savedGroupId.current = groups.find((group) => group.id === line.id || group.children.some((child) => child.id === line.id))?.id ?? null;
+    setEditing(null);
+    setNotice(message);
+    reloadBudgets();
+  }
+
+  const renderGroup = (group: BudgetGroup) => (
+    <BudgetGroupCard
+      key={group.id}
+      group={group}
+      icon={ledger?.categories.find((category) => category.id === group.id)?.icon}
+      open={openGroups.has(group.id)}
+      onToggle={() => toggleGroup(group.id)}
+      onEdit={setEditing}
+    />
+  );
+  const stepBtn = 'flex h-11 w-11 cursor-pointer items-center justify-center rounded-lg text-muted transition-colors hover:bg-surface-2 hover:text-ink';
 
   return (
     <PageContainer wide>
       <PageHeader
         title="Anggaran"
         backTo="/config"
-        info="Tentukan batas pengeluaran tiap kategori untuk bulan ini. Ketuk angka untuk mengatur anggaran per bulan."
-        actions={(
-          <button
-            type="button"
-            onClick={handleSave}
-            disabled={saving || loading}
-            className="min-h-11 cursor-pointer rounded-xl bg-brand px-5 text-sm font-bold text-white transition-opacity hover:opacity-90 disabled:cursor-wait disabled:opacity-60"
-          >
-            {saving ? 'Menyimpan…' : 'Simpan'}
-          </button>
-        )}
+        info="Bandingkan pengeluaran bulan ini dengan batas yang kamu tentukan. Ketuk kategori untuk mengatur batasnya."
       />
 
-      <section aria-label="Bulan dan total" className="mb-5 flex flex-wrap items-stretch gap-3">
-        <div className="flex items-center rounded-xl border border-line bg-surface p-0.5">
-          <button type="button" aria-label="Bulan sebelumnya" onClick={() => handleMonthChange(shiftMonth(selectedMonth, -1))} className={stepBtn}>
-            <ChevronLeftIcon />
-          </button>
-          <span className="min-w-36 text-center text-sm font-bold capitalize text-ink">{monthTitle(selectedMonth)}</span>
-          <button type="button" aria-label="Bulan berikutnya" onClick={() => handleMonthChange(shiftMonth(selectedMonth, 1))} className={stepBtn}>
-            <ChevronRightIcon />
-          </button>
-        </div>
+      <div className="mb-4 flex w-fit items-center rounded-xl border border-line bg-surface p-0.5">
+        <button type="button" aria-label="Bulan sebelumnya" onClick={() => changeMonth(-1)} className={stepBtn}><ChevronLeftIcon /></button>
+        <span aria-live="polite" className="min-w-36 text-center text-sm font-bold capitalize text-ink">{monthTitle(month)}</span>
+        <button type="button" aria-label="Bulan berikutnya" onClick={() => changeMonth(1)} className={stepBtn}><ChevronRightIcon /></button>
+      </div>
 
-        <div className="flex flex-1 items-center justify-between gap-4 rounded-2xl border border-line bg-surface px-5 py-3 shadow-[var(--shadow-card)] sm:flex-none sm:justify-start sm:gap-8">
-          <div>
-            <p className="text-xs font-medium text-muted">Total anggaran</p>
-            <p className="text-xl font-extrabold tabular-nums text-ink">{idr.format(totalBudget)}</p>
-          </div>
-          <div>
-            <p className="text-xs font-medium text-muted">Kategori utama</p>
-            <p className="text-xl font-extrabold tabular-nums text-ink">{topLevelItems.length}</p>
-          </div>
-        </div>
-      </section>
-
+      <p role="status" className={notice ? 'mb-4 rounded-xl bg-income-soft px-4 py-3 text-sm font-semibold text-income' : 'sr-only'}>{notice}</p>
       {loading && <p className="py-10 text-center text-muted">Memuat…</p>}
-      {error && <p role="alert" className="py-5 text-center text-expense">{error}</p>}
+      {shownError && <p role="alert" className="py-5 text-center text-expense">{shownError}</p>}
 
-      {!loading && !error && topLevelItems.length === 0 && (
+      {!loading && budget && ledger && groups.length === 0 && (
         <div className="mx-auto max-w-md rounded-[var(--radius-card)] border border-line bg-surface p-8 text-center shadow-[var(--shadow-card)]">
           <h2 className="text-lg font-extrabold text-ink">Belum ada kategori pengeluaran</h2>
           <p className="mt-2 text-sm text-muted">Tambahkan kategori pengeluaran dulu, lalu atur anggarannya di sini.</p>
         </div>
       )}
 
-      {!loading && !error && topLevelItems.length > 0 && (
-        <div className="grid items-start gap-4 md:grid-cols-2">
-          {topLevelItems.map((item) => {
-            const children = childrenByParent.get(item.category_id) ?? [];
-            const totalAmount = totalsById.get(item.category_id) ?? item.own_amount;
-
-            return (
-              <section
-                key={item.category_id}
-                aria-label={item.name}
-                className="overflow-hidden rounded-[var(--radius-card)] border border-line bg-surface shadow-[var(--shadow-card)]"
-              >
-                <div className="flex items-center gap-3 p-4">
-                  <CategoryBadge name={item.name} icon={categories.find((c) => c.id === item.category_id)?.icon} large />
-                  <div className="min-w-0 flex-1">
-                    <h2 className="truncate text-sm font-bold text-ink">{item.name}</h2>
-                    <p className="text-xs font-medium text-muted">Total {idr.format(totalAmount)}</p>
-                  </div>
-                  <div className="w-36 shrink-0">
-                    <p className="mb-1 text-right text-xs font-medium text-muted">Anggaran sendiri</p>
-                    <button
-                      type="button"
-                      aria-label={`Atur anggaran ${item.name}`}
-                      onClick={() => setActiveBudgetCategoryId(item.category_id)}
-                      className={`${amountBtn} bg-surface-2`}
-                    >
-                      <span className="text-muted"><CalcIcon /></span>
-                      {plainNumber.format(item.own_amount)}
-                    </button>
-                  </div>
+      {!loading && groups.length > 0 && (
+        <div className="flex flex-col gap-6">
+          {totalBudget > 0 ? (
+            <section aria-label="Ringkasan anggaran" className="rounded-[var(--radius-card)] bg-brand p-5 text-white shadow-[var(--shadow-card)] md:p-6">
+              <p className="text-sm font-medium text-white/90">{remaining < 0 ? 'Lewat anggaran' : 'Sisa anggaran'}</p>
+              <p className="mt-1 text-4xl font-extrabold tracking-tight tabular-nums">Rp {totalFmt(Math.abs(remaining))}</p>
+              {daysLeft !== null && remaining > 0 && (
+                <p className="mt-1 text-sm font-medium tabular-nums text-white/90">
+                  Cukup untuk Rp {totalFmt(Math.floor(remaining / daysLeft))} per hari, {daysLeft} hari lagi
+                </p>
+              )}
+              <div aria-hidden="true" className="mt-4 h-2.5 overflow-hidden rounded-full bg-white/25">
+                <div className="h-full rounded-full bg-white" style={{ width: `${clampPct((totalSpent / totalBudget) * 100)}%` }} />
+              </div>
+              <dl className="mt-4 grid grid-cols-2 gap-3">
+                <div className="rounded-xl bg-white/15 px-4 py-3">
+                  <dt className="text-xs font-medium text-white/90">Terpakai</dt>
+                  <dd className="mt-0.5 text-base font-bold tabular-nums">Rp {totalFmt(totalSpent)}</dd>
                 </div>
+                <div className="rounded-xl bg-white/15 px-4 py-3">
+                  <dt className="text-xs font-medium text-white/90">Anggaran</dt>
+                  <dd className="mt-0.5 text-base font-bold tabular-nums">Rp {totalFmt(totalBudget)}</dd>
+                </div>
+              </dl>
+            </section>
+          ) : (
+            <section className="rounded-[var(--radius-card)] border border-line bg-surface p-6 text-center shadow-[var(--shadow-card)]">
+              <h2 className="text-lg font-extrabold text-ink">Belum ada anggaran di {monthTitle(month)}</h2>
+              <p className="mx-auto mt-2 max-w-md text-sm text-muted">
+                {copyable.length > 0
+                  ? `Pakai lagi ${copyable.length} anggaran dari ${monthTitle(previousMonth)}, atau ketuk kategori di bawah untuk mengatur satu per satu.`
+                  : 'Ketuk kategori di bawah untuk menentukan batas pengeluarannya.'}
+              </p>
+              {copyable.length > 0 && (
+                <Button className="mt-5" disabled={copying} onClick={copyPreviousMonth}>
+                  {copying ? 'Menyalin…' : `Salin dari ${monthTitle(previousMonth)}`}
+                </Button>
+              )}
+            </section>
+          )}
 
-                {children.length > 0 && (
-                  <ul className="border-t border-line bg-surface-2">
-                    {children.map((child) => (
-                      <li key={child.category_id} className="flex items-center gap-3 border-b border-line py-2.5 pl-6 pr-4 last:border-b-0">
-                        <div className="min-w-0 flex-1">
-                          <p className="truncate text-sm font-bold text-ink">{child.name}</p>
-                          <p className="text-xs font-medium text-muted">Template {idr.format(child.template_amount)}</p>
-                        </div>
-                        <div className="w-36 shrink-0">
-                          <button
-                            type="button"
-                            aria-label={`Atur anggaran ${child.name}`}
-                            onClick={() => setActiveBudgetCategoryId(child.category_id)}
-                            className={`${amountBtn} bg-surface`}
-                          >
-                            <span className="text-muted"><CalcIcon /></span>
-                            {plainNumber.format(child.own_amount)}
-                          </button>
-                        </div>
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </section>
-            );
-          })}
+          {budgeted.length > 0 && (
+            <section aria-label="Kategori dengan anggaran">
+              <h2 className="mb-3 text-base font-extrabold text-ink">Sudah diatur</h2>
+              <div className="grid items-start gap-3 md:grid-cols-2">
+                {budgeted.map(renderGroup)}
+              </div>
+            </section>
+          )}
+
+          {unbudgeted.length > 0 && (
+            <section aria-label="Kategori tanpa anggaran">
+              <h2 className="text-base font-extrabold text-ink">Belum diatur</h2>
+              <p className="mb-3 mt-0.5 text-sm tabular-nums text-muted">
+                {unbudgetedSpent > 0
+                  ? `Rp ${totalFmt(unbudgetedSpent)} terpakai di kategori yang belum punya anggaran.`
+                  : 'Belum ada pengeluaran di kategori ini.'}
+              </p>
+              <div className="grid items-start gap-3 md:grid-cols-2">
+                {unbudgeted.map(renderGroup)}
+              </div>
+            </section>
+          )}
         </div>
       )}
 
-      {activeBudgetCategoryId !== null && (
+      {editing && (
+        <BudgetEditDialog
+          line={editing}
+          monthKey={month}
+          monthName={monthTitle(month)}
+          suggestions={suggestionsFor(editing)}
+          transactions={transactionsFor(editing)}
+          categoryName={editing.categoryIds.length > 1 ? (id) => ledger?.categories.find((category) => category.id === id)?.name ?? '' : undefined}
+          onSaved={(message) => handleSaved(editing, message)}
+          onShowYear={() => { setYearFor(editing); setEditing(null); }}
+          onClose={() => setEditing(null)}
+        />
+      )}
+
+      {yearFor && (
         <CategoryBudgetYear
-          categoryId={activeBudgetCategoryId}
-          categoryName={items.find((item) => item.category_id === activeBudgetCategoryId)?.name ?? ''}
-          year={selectedMonth.slice(0, 4)}
-          onClose={() => {
-            setActiveBudgetCategoryId(null);
-            reloadItems();
-          }}
+          categoryId={yearFor.id}
+          categoryName={yearFor.name}
+          year={month.slice(0, 4)}
+          onClose={() => { setYearFor(null); reloadBudgets(); }}
         />
       )}
     </PageContainer>

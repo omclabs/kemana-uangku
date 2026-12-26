@@ -52,6 +52,8 @@ Applies to every screen in `web/`. Reference screens: `src/pages/Login.tsx`, `sr
 - Status badge: pill `rounded-full px-2.5 py-1 text-xs font-bold` on a `-soft` token with the matching text token.
 - Tabs and segmented controls: `role="tablist"` / `role="tab"`, selected is `bg-brand text-white`.
 - Progress bars use `role="progressbar"` with `aria-valuenow`. Fill is `--accent`, or `--expense` when over budget.
+- Budget status has three steps: `--accent` below 80%, `--warn` from 80%, `--expense` above 100%. Always write the amount next to the bar ("Sisa Rp …" or "Lewat Rp …"), never colour alone. Reference: `src/pages/budget/BudgetGroupCard.tsx`.
+- Fold and unfold: a `button` with `aria-expanded` and a chevron that turns 90 degrees. Any other action in the same header is its own button.
 - Group lists by meaning (urgency, category), not by default dates, and sort by the field the user decides on.
 - Clickable rows are real `button` or `a` elements with a visible focus ring (the global `:focus-visible` rule), never a clickable `div`.
 

@@ -10,7 +10,7 @@ Personal finance tracker — Cloudflare Worker API on D1 (SQLite), built with Ho
 - **Transactions** — income/expense/transfer ledger, recurring & installment generation, transfer fees, credit-card transfer reclassification, CSV receipt/statement import, CSV bulk-import (amount + description, single account/date per batch, file-hash idempotency), import history ("Riwayat impor") with removal of a file and optionally its transactions, and multi-select bulk change of category or account.
 - **Returns** — "Retur transaksi" cancels a whole transaction by adding a mirrored negative row (transfer fees included) on a chosen date. The original stays in history; deleting the return undoes it, and deleting the original deletes its return.
 - **Credit card payments** — batch-settle charges from a funding account, statement-window guarded.
-- **Budgets** — per-category, per-month targets with a template fallback, rollover to previous month's actual spend when unsaved, and a per-category year view for bulk editing/seeding all 12 months at once.
+- **Budgets** — per-category, per-month targets with a template fallback, rollover to previous month's actual spend when unsaved, and a per-category year view for bulk editing/seeding all 12 months at once. The budget page compares this month's spending with each budget and can copy last month's budgets into an empty month.
 - **Monthly balances** — cached income/expense/running-balance summary per month.
 - **Tracked items** — consumable refill tracking with run-out forecasting and alerts.
 - **Users, roles & sessions** — `admin` (full control), `user` (full app access), `reimbursement` (scoped to specific assigned credit cards only). Session-based auth with bcrypt passwords.

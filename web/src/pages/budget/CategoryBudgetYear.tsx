@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
 import Calculator from '../../components/Calculator';
 import { ApiError, apiFetch } from '../../lib/api';
+import { totalFmt } from '../../lib/format';
+import { useDialogFocus } from '../../lib/useDialogFocus';
 import type { CategoryBudgetYear as CategoryBudgetYearData, CategoryBudgetYearMonth } from '../../lib/types';
 
 const MONTH_LABELS = [
@@ -17,6 +19,7 @@ function XIcon() {
 }
 
 const SEED_ALL = 'ALL' as const;
+const CLOSE_ID = 'budget-year-close';
 
 export default function CategoryBudgetYear({
   categoryId,
@@ -33,6 +36,8 @@ export default function CategoryBudgetYear({
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [activeMonthKey, setActiveMonthKey] = useState<string | typeof SEED_ALL | null>(null);
+
+  useDialogFocus(CLOSE_ID);
 
   useEffect(() => {
     let cancelled = false;
@@ -96,6 +101,7 @@ export default function CategoryBudgetYear({
         aria-label={`Anggaran ${categoryName} per bulan`}
         className="fixed inset-0 z-40 flex items-end justify-center bg-ink/40 sm:items-center sm:p-4"
         onClick={onClose}
+        onKeyDown={(event) => { if (event.key === 'Escape' && activeMonthKey === null) onClose(); }}
       >
         <div
           className="max-h-[85vh] w-full max-w-md overflow-y-auto rounded-t-3xl border border-line bg-surface p-5 shadow-[var(--shadow-card)] sm:rounded-3xl"
@@ -107,6 +113,7 @@ export default function CategoryBudgetYear({
               <p className="text-sm text-muted">Anggaran per bulan · {year}</p>
             </div>
             <button
+              id={CLOSE_ID}
               type="button"
               aria-label="Tutup"
               onClick={onClose}
@@ -147,10 +154,10 @@ export default function CategoryBudgetYear({
                   >
                     <span className="text-sm font-semibold text-ink">{MONTH_LABELS[index]}</span>
                     <span className="flex items-center gap-2">
-                      <span className={`text-sm font-bold tabular-nums ${month.is_saved ? 'text-ink' : 'text-muted'}`}>
-                        {new Intl.NumberFormat('id-ID').format(month.amount)}
+                      <span className={`text-sm font-bold tabular-nums ${month.is_saved && month.amount > 0 ? 'text-ink' : 'text-muted'}`}>
+                        {month.amount > 0 ? `Rp ${totalFmt(month.amount)}` : 'Belum diatur'}
                       </span>
-                      {!month.is_saved && (
+                      {!month.is_saved && month.amount > 0 && (
                         <span className="rounded-full bg-line px-2 py-0.5 text-xs font-bold text-muted">bawaan</span>
                       )}
                     </span>
